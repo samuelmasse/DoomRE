@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+        <AlvorShaderTargets>SpirV</AlvorShaderTargets>
+        <AlvorShaderDelivery>Embedded</AlvorShaderDelivery>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\lib\DoomRE.Audio\DoomRE.Audio.csproj" />
+        <ProjectReference Include="..\DoomRE.App\DoomRE.App.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Vulkan\AlvorKit.Engine.Vulkan.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Audio\AlvorKit.Audio.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <AlvorShader Include="Shaders\DoomPresent.slang" />
+        <AlvorShader Include="Shaders\DoomWorld.slang" />
+        <AlvorShader Include="Shaders\DoomSprite.slang" />
+        <AlvorShader Include="Shaders\DoomFuzz.slang" />
+        <AlvorShader Include="Shaders\DoomModern2D.slang" />
+        <AlvorShader Include="Shaders\DoomWipe.slang" />
+    </ItemGroup>
+
+    <Import Project="$(AlvorKitRoot)build\AlvorKit.Shaders.targets" />
+
+</Project>

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\lib\DoomRE.Wad\DoomRE.Wad.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Root\AlvorKit.Engine.Root.csproj" />
+    </ItemGroup>
+
+</Project>
