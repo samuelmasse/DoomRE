@@ -2,10 +2,14 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
+        <AlvorUseIcon>false</AlvorUseIcon>
     </PropertyGroup>
 
     <ItemGroup>
-        <Using Remove="AlvorKit" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Packaging\AlvorKit.Packaging.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Remove="DoomRE" />
     </ItemGroup>
 

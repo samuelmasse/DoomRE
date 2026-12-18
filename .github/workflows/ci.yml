@@ -36,6 +36,9 @@ jobs:
         run: |
           dotnet restore DoomRE.slnx
           dotnet build DoomRE.slnx --no-restore
+      - name: Package
+        working-directory: DoomRE
+        run: dotnet run --project scripts/DoomRE.Package -- --current --verify
       - name: Lint
         working-directory: AlvorKit
         env:
