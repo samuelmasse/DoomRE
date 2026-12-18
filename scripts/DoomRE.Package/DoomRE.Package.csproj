@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Using Remove="AlvorKit" />
+        <Using Remove="DoomRE" />
+    </ItemGroup>
+
+</Project>
