@@ -1,97 +1,107 @@
 namespace DoomRE;
 
-/// <summary>Loads and persists <see cref="AppUserSettings"/> and <see cref="AppControlBindings"/> in <c>doomre.cfg</c>.</summary>
+/// <summary>Loads and persists <see cref="AppUserSettings"/> in <c>Settings.toml</c>.</summary>
 [App]
-public class AppSettingsStore(AppUserPaths userPaths, AppUserSettings settings, AppControlBindings bindings)
+public class AppSettingsStore(AppUserPaths userPaths, AppUserSettings settings)
 {
-    /// <summary>Gets the resolved path to the active <c>doomre.cfg</c> file.</summary>
-    public string ConfigPath => userPaths.ConfigPath;
+    /// <summary>Gets the resolved path to the active <c>Settings.toml</c> file.</summary>
+    public string SettingsPath => userPaths.SettingsPath;
 
-    /// <summary>Reads <see cref="ConfigPath"/> if present and applies all recognized settings and key bindings.</summary>
+    /// <summary>Reads <see cref="SettingsPath"/> if present and applies all recognized settings.</summary>
     public void Load()
     {
-        var path = ConfigPath;
+        var path = SettingsPath;
 
         if (!File.Exists(path))
             return;
 
         foreach (var raw in File.ReadAllLines(path))
         {
-            var sep = raw.IndexOf('=');
+            var line = StripComment(raw).Trim();
+
+            if (line.Length == 0 || line[0] == '[')
+                continue;
+
+            var sep = line.IndexOf('=');
 
             if (sep <= 0)
                 continue;
 
-            var key = raw[..sep].Trim();
-            var value = raw[(sep + 1)..].Trim();
+            var key = line[..sep].Trim();
+            var value = Unquote(line[(sep + 1)..].Trim());
             ApplyEntry(key, value);
         }
     }
 
-    /// <summary>Writes all current settings and key bindings to <see cref="ConfigPath"/>.</summary>
+    /// <summary>Writes all current settings to <see cref="SettingsPath"/> atomically.</summary>
     public void Save()
     {
-        var path = ConfigPath;
+        var path = SettingsPath;
         var dir = Path.GetDirectoryName(path);
 
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        var lines = new List<string>(20)
-        {
-            $"screen_blocks={settings.ScreenBlocks}",
-            $"gamma_level={settings.GammaLevel}",
-            $"sfx_volume={settings.SfxVolume}",
-            $"music_volume={settings.MusicVolume}",
-            $"mouse_sensitivity={settings.MouseSensitivity}",
-            $"always_run={settings.AlwaysRun}",
-            $"show_messages={settings.ShowMessages}",
-            $"render_mode={settings.RenderMode}",
-            $"render_scale={settings.RenderScale}",
-            $"music_mode={settings.MusicMode}",
-        };
+        var sb = new StringBuilder(512);
+        sb.AppendLine("# DoomRE Gameplay, Audio, and Renderer Settings");
+        sb.AppendLine("# Edit freely or delete this file to restore defaults.");
+        sb.AppendLine("# Display placement, VSync, and FPS limits live in Window.toml.");
+        sb.AppendLine("# Key, mouse, and controller bindings live in Controls.toml.");
+        sb.AppendLine();
+        sb.Append("ScreenBlocks = ").AppendLine(settings.ScreenBlocks.ToString(CultureInfo.InvariantCulture));
+        sb.Append("GammaLevel = ").AppendLine(settings.GammaLevel.ToString(CultureInfo.InvariantCulture));
+        sb.Append("SfxVolume = ").AppendLine(settings.SfxVolume.ToString(CultureInfo.InvariantCulture));
+        sb.Append("MusicVolume = ").AppendLine(settings.MusicVolume.ToString(CultureInfo.InvariantCulture));
+        sb.Append("MouseSensitivity = ").AppendLine(settings.MouseSensitivity.ToString(CultureInfo.InvariantCulture));
+        sb.Append("AlwaysRun = ").AppendLine(settings.AlwaysRun ? "true" : "false");
+        sb.Append("ShowMessages = ").AppendLine(settings.ShowMessages ? "true" : "false");
+        sb.Append("RenderMode = \"").Append(settings.RenderMode).AppendLine("\"");
+        sb.Append("RenderScale = ").AppendLine(settings.RenderScale.ToString(CultureInfo.InvariantCulture));
+        sb.Append("MusicMode = \"").Append(settings.MusicMode).AppendLine("\"");
 
-        for (var i = 0; i < AppControlBindings.ActionCount; i++)
-        {
-            var action = (DoomControlAction)i;
-            lines.Add($"{AppControlBindings.GetConfigKey(action)}={bindings.Get(action)}");
-        }
-
-        File.WriteAllLines(path, lines);
+        var tmp = path + ".tmp";
+        File.WriteAllText(tmp, sb.ToString());
+        File.Move(tmp, path, true);
     }
 
     private void ApplyEntry(string key, string value)
     {
         switch (key)
         {
-            case "screen_blocks" when int.TryParse(value, out var n): settings.ScreenBlocks = n; return;
-            case "gamma_level" when int.TryParse(value, out var n): settings.GammaLevel = n; return;
-            case "sfx_volume" when int.TryParse(value, out var n): settings.SfxVolume = n; return;
-            case "music_volume" when int.TryParse(value, out var n): settings.MusicVolume = n; return;
-            case "mouse_sensitivity" when int.TryParse(value, out var n): settings.MouseSensitivity = n; return;
-            case "always_run" when bool.TryParse(value, out var b): settings.AlwaysRun = b; return;
-            case "show_messages" when bool.TryParse(value, out var b): settings.ShowMessages = b; return;
-            case "render_mode" when Enum.TryParse<DoomRenderMode>(value, true, out var mode) && Enum.IsDefined(mode):
+            case "ScreenBlocks" when int.TryParse(value, CultureInfo.InvariantCulture, out var n): settings.ScreenBlocks = n; return;
+            case "GammaLevel" when int.TryParse(value, CultureInfo.InvariantCulture, out var n): settings.GammaLevel = n; return;
+            case "SfxVolume" when int.TryParse(value, CultureInfo.InvariantCulture, out var n): settings.SfxVolume = n; return;
+            case "MusicVolume" when int.TryParse(value, CultureInfo.InvariantCulture, out var n): settings.MusicVolume = n; return;
+            case "MouseSensitivity" when int.TryParse(value, CultureInfo.InvariantCulture, out var n): settings.MouseSensitivity = n; return;
+            case "AlwaysRun" when bool.TryParse(value, out var b): settings.AlwaysRun = b; return;
+            case "ShowMessages" when bool.TryParse(value, out var b): settings.ShowMessages = b; return;
+            case "RenderMode" when Enum.TryParse<DoomRenderMode>(value, true, out var mode) && Enum.IsDefined(mode):
                 settings.RenderMode = mode;
                 return;
-            case "render_scale" when int.TryParse(value, out var n): settings.RenderScale = n; return;
-            case "music_mode" when Enum.TryParse<DoomMusicMode>(value, true, out var music) && Enum.IsDefined(music):
+            case "RenderScale" when int.TryParse(value, CultureInfo.InvariantCulture, out var n): settings.RenderScale = n; return;
+            case "MusicMode" when Enum.TryParse<DoomMusicMode>(value, true, out var music) && Enum.IsDefined(music):
                 settings.MusicMode = music;
                 return;
         }
-
-        for (var i = 0; i < AppControlBindings.ActionCount; i++)
-        {
-            var action = (DoomControlAction)i;
-
-            if (string.Equals(key, AppControlBindings.GetConfigKey(action), StringComparison.OrdinalIgnoreCase)
-                && Enum.TryParse<Keys>(value, true, out var parsed)
-                && Enum.IsDefined(parsed)
-                && parsed != Keys.Unknown)
-            {
-                bindings.Set(action, parsed);
-                return;
-            }
-        }
     }
+
+    private static string StripComment(string line)
+    {
+        var inQuotes = false;
+
+        for (var i = 0; i < line.Length; i++)
+        {
+            if (line[i] == '"')
+                inQuotes = !inQuotes;
+            else if (line[i] == '#' && !inQuotes)
+                return line[..i];
+        }
+
+        return line;
+    }
+
+    private static string Unquote(string value) =>
+        value.Length >= 2 && value[0] == '"' && value[^1] == '"'
+            ? value[1..^1]
+            : value;
 }

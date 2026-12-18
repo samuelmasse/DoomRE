@@ -33,19 +33,22 @@ public static class VideoMenuOptions
     /// <summary>Unfocused background FPS cap presets (0 matches foreground).</summary>
     public static readonly int[] BackgroundFpsPresets = [30, 15, 60, 0];
 
-    /// <summary>Returns the static label for row <paramref name="row"/>.</summary>
-    public static string GetRowLabel(int row) => row switch
+    private static readonly InputActionId FullscreenActionId = new("Engine", "ToggleFullscreen");
+    private static readonly InputActionId VSyncActionId = new("Engine", "ToggleVSync");
+
+    /// <summary>Returns the live label for row <paramref name="row"/> reflecting active shortcut bindings.</summary>
+    public static string GetRowLabel(int row, AppControls controls) => row switch
     {
-        0 => "RENDERER (F5)",
+        0 => controls.FormatLabeledShortcut("RENDERER", controls.ToggleRenderer.Id),
         1 => "RENDER SCALE",
-        2 => "DISPLAY (F11)",
+        2 => controls.FormatLabeledShortcut("DISPLAY", FullscreenActionId),
         3 => "MONITOR",
-        4 => "VSYNC (F12)",
+        4 => controls.FormatLabeledShortcut("VSYNC", VSyncActionId),
         5 => "FPS LIMIT",
         6 => "BG FPS LIMIT",
         7 => "ALWAYS RUN",
         8 => "GAMMA",
-        _ => "SWITCH GAME (F7)...",
+        _ => controls.FormatLabeledShortcut("SWITCH GAME", controls.SwitchGame.Id),
     };
 
     /// <summary>Formats the live value shown in the right column for row <paramref name="row"/>.</summary>
@@ -68,13 +71,16 @@ public static class VideoMenuOptions
         };
 
     /// <summary>Returns the optional footer hint for the active row or FPS edit state.</summary>
-    public static string GetFooterHint(in ClassicMenuState state)
+    public static string GetFooterHint(in ClassicMenuState state, AppControls controls)
     {
         if (state.InputMode == ClassicMenuInputMode.EditingFps)
             return "TYPE FPS (0=UNCAPPED)  ENTER: OK";
 
         if (state.Cursor is FpsRowIndex or BgFpsRowIndex)
-            return "ENTER: TYPE EXACT  LEFT/RIGHT: STEP";
+        {
+            var confirm = controls.FormatUpperPrompt(controls.MenuConfirm.Id, "ENTER");
+            return $"{confirm}: TYPE EXACT  LEFT/RIGHT: STEP";
+        }
 
         return string.Empty;
     }

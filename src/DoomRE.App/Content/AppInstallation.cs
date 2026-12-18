@@ -72,7 +72,7 @@ public class AppInstallation(AppUserPaths userPaths)
         return results;
     }
 
-    /// <summary>Discovers PWAD mod files (<c>PWAD</c> header) placed in <c>Documents/My Games/DoomRE/wads</c>.</summary>
+    /// <summary>Discovers PWAD mod files (<c>PWAD</c> header) placed in <c>Documents/My Games/DoomRE/Wads</c>.</summary>
     public List<AppDiscoveredWad> DiscoverPwads()
     {
         var results = new List<AppDiscoveredWad>();

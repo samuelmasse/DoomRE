@@ -2,14 +2,14 @@ namespace DoomRE;
 
 /// <summary>Custom DOOM AlvorKit.UI confirmation dialog with clickable YES/NO bitmap buttons.</summary>
 [App]
-public class AppDoomConfirmMenu(RootUi ui, AppDoomUiTextures textures, ClassicMenuOverlay menu)
+public class AppDoomConfirmMenu(RootUi ui, AppControls controls, AppDoomUiTextures textures, ClassicMenuOverlay menu)
 {
     /// <summary>Mounts a centered DOOM confirmation dialog onto <paramref name="stage"/>.</summary>
     public void Create(EntMut stage, Func<string> getMessage)
     {
         Vec2 StageScale() => AppDoomUiTextures.GetStageLayout(ui.Default.Size).Scale;
 
-        void MountActionButton(EntMut parent, float logicalX, string label, bool confirm, Vec4 idleBg, Vec4 hoverBg)
+        void MountActionButton(EntMut parent, float logicalX, Func<string> getLabel, bool confirm, Vec4 idleBg, Vec4 hoverBg)
         {
             Node(parent, out var btn)
                 .SizeRelativeV(Vec2.Zero)
@@ -30,6 +30,7 @@ public class AppDoomConfirmMenu(RootUi ui, AppDoomUiTextures textures, ClassicMe
                 .OnDrawF(() =>
                 {
                     var sc = StageScale();
+                    var label = getLabel();
                     var tw = textures.MeasureTextWidth(label) * sc.X;
                     var px = btn.PositionR.X + (btn.SizeR.X - tw) * 0.5f;
                     var py = btn.PositionR.Y + 4f * sc.Y;
@@ -63,8 +64,20 @@ public class AppDoomConfirmMenu(RootUi ui, AppDoomUiTextures textures, ClassicMe
                     .SizeF(() => (252f * StageScale().X, 42f * StageScale().Y))
                     .OnDrawF(() => textures.DrawMultilineBitmapText(msgNode.PositionR, getMessage(), 10f, StageScale(), Vec4.One));
 
-                MountActionButton(box, 42f, "YES (Y)", true, (0.26f, 0.06f, 0.05f, 0.94f), (0.52f, 0.11f, 0.08f, 1f));
-                MountActionButton(box, 150f, "NO (N)", false, (0.16f, 0.14f, 0.13f, 0.94f), (0.34f, 0.30f, 0.27f, 1f));
+                MountActionButton(
+                    box,
+                    42f,
+                    () => controls.FormatLabeledShortcut("YES", controls.IsGamepadActive ? controls.MenuConfirm.Id : controls.MenuConfirmYes.Id),
+                    true,
+                    (0.26f, 0.06f, 0.05f, 0.94f),
+                    (0.52f, 0.11f, 0.08f, 1f));
+                MountActionButton(
+                    box,
+                    150f,
+                    () => controls.FormatLabeledShortcut("NO", controls.IsGamepadActive ? controls.MenuBack.Id : controls.MenuConfirmNo.Id),
+                    false,
+                    (0.16f, 0.14f, 0.13f, 0.94f),
+                    (0.34f, 0.30f, 0.27f, 1f));
             }
         }
     }

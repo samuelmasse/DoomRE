@@ -6,10 +6,10 @@ public class TasWatchState(
     IGraphicsSession graphics,
     RootScreen screen,
     RootState rootState,
-    RootKeyboard keyboard,
     RootUi ui,
     RootBlendUi blend,
     AppScope app,
+    AppControls controls,
     AppWadContent wadContent,
     AppAudio audio,
     AppWorldLifecycle lifecycle,
@@ -17,7 +17,11 @@ public class TasWatchState(
     TasWatchCatalog catalog,
     TasWatchMenu menu) : State
 {
+    private readonly DigitalAction[] quickLaunch = DefineQuickLaunch(controls.Actions);
     private EntMut panel;
+    private InputContextLease launcherLease;
+    private InputContextLease demoLease;
+    private InputContextLease tasLease;
     private List<TasWatchRow> rows = [];
     private TasEntry? pendingLaunch;
     private bool pendingDownloadAll;
@@ -27,12 +31,21 @@ public class TasWatchState(
     public override void Load()
     {
         audio.StopAll();
+        launcherLease = controls.LauncherContext.Acquire();
+        demoLease = controls.DemoPlaybackContext.Acquire();
+        tasLease = controls.Actions.DefineContext("TasWatch", InputPriority.Ui, InputBlockPolicy.PassThrough, false).Acquire();
         lifecycle.BindDemoCompleteHandler(OnDemoComplete);
         RefreshAndBuild();
     }
 
     /// <inheritdoc />
-    public override void Unload() => DestroyPanel();
+    public override void Unload()
+    {
+        tasLease.Dispose();
+        demoLease.Dispose();
+        launcherLease.Dispose();
+        DestroyPanel();
+    }
 
     /// <inheritdoc />
     public override void Update(double time)
@@ -69,32 +82,39 @@ public class TasWatchState(
 
     private void HandleKeyboardShortcuts()
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (controls.LauncherBack.WasPressed)
         {
             screen.Close();
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.LeftBracket))
+        var speedStep = controls.DemoSpeed.DigitalStep;
+
+        if (speedStep != 0)
         {
-            SelectSpeed(DemoPlaybackControls.StepSpeed(tasSession.SelectedSpeed, -1));
+            SelectSpeed(DemoPlaybackControls.StepSpeed(tasSession.SelectedSpeed, speedStep));
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.RightBracket))
+        for (var i = 0; i < Math.Min(quickLaunch.Length, rows.Count); i++)
         {
-            SelectSpeed(DemoPlaybackControls.StepSpeed(tasSession.SelectedSpeed, 1));
-            return;
-        }
-
-        for (var i = 0; i < Math.Min(9, rows.Count); i++)
-        {
-            if (keyboard.IsKeyPressed(Keys.D1 + i))
+            if (quickLaunch[i].WasPressed)
             {
                 pendingLaunch = rows[i].Entry;
                 return;
             }
         }
+    }
+
+    private static DigitalAction[] DefineQuickLaunch(RootInputActions actions)
+    {
+        actions.DefineContext("TasWatch", InputPriority.Ui, InputBlockPolicy.PassThrough, false);
+        var handles = new DigitalAction[9];
+
+        for (var i = 0; i < handles.Length; i++)
+            handles[i] = actions.DefineDigital("TasWatch", $"Launch{i + 1}", $"Launch TAS {i + 1}", InputBinding.Key(Keys.D1 + i));
+
+        return handles;
     }
 
     private void RefreshAndBuild()

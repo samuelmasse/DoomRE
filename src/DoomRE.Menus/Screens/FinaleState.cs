@@ -3,12 +3,11 @@ namespace DoomRE;
 /// <summary>Episode and game finale screen (<c>f_finale.c</c>) driven by <see cref="WorldFinaleRunner"/>.</summary>
 [World]
 public class FinaleState(
-    RootKeyboard keyboard,
-    RootMouse mouse,
     RootUi ui,
     AppLaunchOptions options,
     AppWadContent wadContent,
     AppUserSettings settings,
+    AppControls controls,
     AppPatchCache patches,
     AppDoomText doomText,
     AppFrameBuffer frameBuffer,
@@ -26,6 +25,9 @@ public class FinaleState(
 {
     private readonly DoomTicCmd[] ticCmds = new DoomTicCmd[WorldSession.MaxPlayers];
     private FixedStepClock clock = new(1.0 / WorldSession.TicRate, 0.25, 64);
+    private InputContextLease shortcutsLease;
+    private InputContextLease screensLease;
+    private InputContextLease demoLease;
     private bool pendingAdvance;
 
     /// <inheritdoc />
@@ -33,6 +35,7 @@ public class FinaleState(
     {
         clock.Reset();
         pendingAdvance = false;
+        SyncLeases();
         var track = runner.ConsumeMusic() ?? (wadContent.Identity.Mode == DoomGameMode.Commercial ? "D_READ_M" : "D_VICTOR");
         audio.PlayMusic(track, true);
         simClock.BindStepHandler(StepBridgeTick);
@@ -41,6 +44,9 @@ public class FinaleState(
     /// <inheritdoc />
     public override void Unload()
     {
+        shortcutsLease.Dispose();
+        screensLease.Dispose();
+        demoLease.Dispose();
         doomMenuHost.Hide();
         simClock.ClearStepHandler(StepBridgeTick);
     }
@@ -49,12 +55,14 @@ public class FinaleState(
     public override void Update(double delta)
     {
         audio.Update(delta);
+        SyncLeases();
 
         if (menu.HandleInput(true))
         {
             if (!lifecycle.IsCurrentState(this))
                 return;
 
+            SyncLeases();
             doomMenuHost.Sync(true);
             return;
         }
@@ -62,15 +70,13 @@ public class FinaleState(
         if (!lifecycle.IsCurrentState(this))
             return;
 
+        SyncLeases();
         doomMenuHost.Sync(true);
 
-        if (demoRunner.IsPlaying && !menu.IsOpen && DemoPlaybackControls.HandleKeys(keyboard, simClock, lifecycle, out _))
+        if (demoRunner.IsPlaying && !menu.IsOpen && DemoPlaybackControls.HandleActions(controls, simClock, lifecycle, out _))
             return;
 
-        if (!demoRunner.IsPlaying
-            && (keyboard.IsKeyPressed(Keys.Space)
-                || keyboard.IsKeyPressed(Keys.Enter)
-                || (mouse.IsMainPressed() && ui.Mouse.Hovered == default)))
+        if (!demoRunner.IsPlaying && !menu.IsOpen && controls.ScreenContinue.WasPressed && ui.Mouse.Hovered == default)
             HandleInteractiveInput();
 
         var timeDemo = demoRunner.IsPlaying && options.TimeDemo;
@@ -288,5 +294,25 @@ public class FinaleState(
         }
 
         doomText.DrawCenteredText(180, runner.CastName);
+    }
+
+    private void SyncLeases()
+    {
+        if (!shortcutsLease.IsActive)
+            shortcutsLease = controls.MenuShortcutsContext.Acquire();
+
+        var wantScreens = !menu.IsOpen && !demoRunner.IsPlaying;
+
+        if (wantScreens && !screensLease.IsActive)
+            screensLease = controls.ScreensContext.Acquire();
+        else if (!wantScreens && screensLease.IsActive)
+            screensLease.Dispose();
+
+        var wantDemo = !menu.IsOpen && demoRunner.IsPlaying;
+
+        if (wantDemo && !demoLease.IsActive)
+            demoLease = controls.DemoPlaybackContext.Acquire();
+        else if (!wantDemo && demoLease.IsActive)
+            demoLease.Dispose();
     }
 }

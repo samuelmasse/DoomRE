@@ -1,13 +1,11 @@
 namespace DoomRE;
 
-/// <summary>Samples keyboard and mouse state into 35 Hz <see cref="DoomTicCmd"/> structs (<c>G_BuildTiccmd</c>).</summary>
+/// <summary>Samples <see cref="AppControls"/> keyboard, mouse, and gamepad state into 35 Hz <see cref="DoomTicCmd"/> structs (<c>G_BuildTiccmd</c>).</summary>
 [Level]
 public class LevelInput(
-    RootKeyboard keyboard,
-    RootMouse mouse,
     RootInput input,
     AppUserSettings settings,
-    AppControlBindings bindings)
+    AppControls controls)
 {
     private const int SlowTurnTics = 6;
     private static readonly int[] ForwardSpeeds = [0x19, 0x32];
@@ -18,17 +16,17 @@ public class LevelInput(
     private int lastMouseTurnBam;
     private InputEdges edges = new() { WeaponChange = -1 };
 
-    /// <summary>Returns the pending sub-tic visual mouse yaw delta (in BAM units) since the last 35 Hz simulation tick.</summary>
+    /// <summary>Returns the pending sub-tic visual look yaw delta (in BAM units) since the last 35 Hz simulation tick.</summary>
     public int PeekSubTicYawOffset()
     {
-        if (!mouse.Track || IsStrafeOnDown() || edges.MouseX == 0f)
+        if (controls.StrafeOn.IsDown || edges.LookX == 0f)
             return 0;
 
-        var turn = -(int)(edges.MouseX * (settings.MouseSensitivity + 5) * 4.0f);
+        var turn = -(int)(edges.LookX * (settings.MouseSensitivity + 5) * 4.0f);
         return Math.Clamp(turn, short.MinValue, short.MaxValue) << 16;
     }
 
-    /// <summary>Returns and clears the mouse yaw BAM delta committed during the most recent <see cref="SampleTicCmd"/> call.</summary>
+    /// <summary>Returns and clears the look yaw BAM delta committed during the most recent <see cref="SampleTicCmd"/> call.</summary>
     public int ConsumeLastMouseTurnBam()
     {
         var bam = lastMouseTurnBam;
@@ -41,30 +39,38 @@ public class LevelInput(
     {
         input.CursorMode = captured ? CursorMode.Disabled : CursorMode.Normal;
         input.Track = captured;
-        edges.MouseX = 0f;
-        edges.WheelY = 0f;
+        edges.LookX = 0f;
+        edges.WeaponWheel = 0f;
+        edges.WeaponStep = 0;
     }
 
-    /// <summary>Accumulates per-render-frame mouse deltas, wheel steps, and one-shot button edges between 35 Hz ticks.</summary>
+    /// <summary>Accumulates per-render-frame look deltas, weapon cycle steps, and one-shot button edges between 35 Hz ticks.</summary>
     public void PollFrameEdges()
     {
-        if (mouse.Track)
-            edges.MouseX += mouse.Delta.X;
+        var lookX = controls.Look.Value.X;
 
-        if (mouse.Wheel.Y != 0f)
-            edges.WheelY += mouse.Wheel.Y;
+        if (lookX != 0f)
+            edges.LookX += lookX;
 
-        if (keyboard.IsKeyPressed(bindings.Get(DoomControlAction.Use)) || keyboard.IsKeyPressed(Keys.Space))
+        var cycleStep = controls.WeaponCycle.DigitalStep;
+
+        if (cycleStep != 0)
+        {
+            edges.WeaponStep += cycleStep;
+            edges.WeaponWheel = 0f;
+        }
+        else if (controls.WeaponCycle.Value != 0f)
+            edges.WeaponWheel += controls.WeaponCycle.Value;
+
+        if (controls.Use.WasPressed)
             edges.UsePress = true;
 
-        if (keyboard.IsKeyPressed(bindings.Get(DoomControlAction.Fire))
-            || keyboard.IsKeyPressed(Keys.RightControl)
-            || mouse.IsMainPressed())
+        if (controls.Fire.WasPressed)
             edges.FirePress = true;
 
         for (var i = 0; i < 7; i++)
         {
-            if (keyboard.IsKeyPressed(Keys.D1 + i))
+            if (controls.WeaponSlot(i).WasPressed)
                 edges.WeaponChange = i;
         }
     }
@@ -75,10 +81,10 @@ public class LevelInput(
         var (forward, side, turn) = SampleMovement();
         byte buttons = 0;
 
-        if (edges.FirePress || IsFireDown())
+        if (edges.FirePress || controls.Fire.IsDown)
             buttons |= DoomTicCmd.BtAttack;
 
-        if (edges.UsePress || IsUseDown())
+        if (edges.UsePress || controls.Use.IsDown)
             buttons |= DoomTicCmd.BtUse;
 
         edges.FirePress = false;
@@ -101,70 +107,49 @@ public class LevelInput(
 
     private (int Forward, int Side, int Turn) SampleMovement()
     {
-        var runHeld = keyboard.IsKeyDown(bindings.Get(DoomControlAction.Run)) || keyboard.IsKeyDown(Keys.RightShift);
-        var speed = (settings.AlwaysRun ^ runHeld) ? 1 : 0;
-        var forward = 0;
-        var side = 0;
+        var speed = (settings.AlwaysRun ^ controls.Run.IsDown) ? 1 : 0;
+        var forward = (int)MathF.Round(controls.MoveForward.Value * ForwardSpeeds[speed]);
+        var side = (int)MathF.Round(controls.Strafe.Value * SideSpeeds[speed]);
         var turn = 0;
-
-        if (keyboard.IsKeyDown(bindings.Get(DoomControlAction.Forward)) || keyboard.IsKeyDown(Keys.Up))
-            forward += ForwardSpeeds[speed];
-
-        if (keyboard.IsKeyDown(bindings.Get(DoomControlAction.Backward)) || keyboard.IsKeyDown(Keys.Down))
-            forward -= ForwardSpeeds[speed];
-
-        if (keyboard.IsKeyDown(bindings.Get(DoomControlAction.StrafeRight)))
-            side += SideSpeeds[speed];
-
-        if (keyboard.IsKeyDown(bindings.Get(DoomControlAction.StrafeLeft)))
-            side -= SideSpeeds[speed];
-
-        SampleTurnAndMouse(speed, ref side, ref turn);
+        SampleTurnAndLook(speed, ref side, ref turn);
         return (forward, side, turn);
     }
 
-    private void SampleTurnAndMouse(int speed, ref int side, ref int turn)
+    private void SampleTurnAndLook(int speed, ref int side, ref int turn)
     {
-        var turnLeft = keyboard.IsKeyDown(bindings.Get(DoomControlAction.TurnLeft));
-        var turnRight = keyboard.IsKeyDown(bindings.Get(DoomControlAction.TurnRight));
-        var strafeOn = IsStrafeOnDown();
+        var turnAxis = controls.Turn.Value;
+        var strafeOn = controls.StrafeOn.IsDown;
 
         if (strafeOn)
         {
             turnHeld = 0;
 
-            if (turnRight)
-                side += SideSpeeds[speed];
-
-            if (turnLeft)
-                side -= SideSpeeds[speed];
+            if (turnAxis != 0f)
+                side += (int)MathF.Round(turnAxis * SideSpeeds[speed]);
         }
         else
         {
-            turnHeld = (turnLeft || turnRight) ? turnHeld + 1 : 0;
+            turnHeld = turnAxis != 0f ? turnHeld + 1 : 0;
             var turnSpeed = turnHeld < SlowTurnTics ? 2 : speed;
 
-            if (turnRight)
-                turn -= AngleTurnSpeeds[turnSpeed];
-
-            if (turnLeft)
-                turn += AngleTurnSpeeds[turnSpeed];
+            if (turnAxis != 0f)
+                turn -= (int)MathF.Round(turnAxis * AngleTurnSpeeds[turnSpeed]);
         }
 
         lastMouseTurnBam = 0;
 
-        if (edges.MouseX != 0f)
+        if (edges.LookX != 0f)
         {
             if (strafeOn)
-                side += (int)(edges.MouseX * 2.0f);
+                side += (int)(edges.LookX * 2.0f);
             else
             {
-                var mouseTurn = -(int)(edges.MouseX * (settings.MouseSensitivity + 5) * 4.0f);
-                turn += mouseTurn;
-                lastMouseTurnBam = Math.Clamp(mouseTurn, short.MinValue, short.MaxValue) << 16;
+                var lookTurn = -(int)(edges.LookX * (settings.MouseSensitivity + 5) * 4.0f);
+                turn += lookTurn;
+                lastMouseTurnBam = Math.Clamp(lookTurn, short.MinValue, short.MaxValue) << 16;
             }
 
-            edges.MouseX = 0f;
+            edges.LookX = 0f;
         }
     }
 
@@ -174,16 +159,25 @@ public class LevelInput(
         {
             var requested = edges.WeaponChange;
             edges.WeaponChange = -1;
-            edges.WheelY = 0f;
+            edges.WeaponStep = 0;
+            edges.WeaponWheel = 0f;
             return requested;
         }
 
-        if (MathF.Abs(edges.WheelY) < 0.5f)
+        if (edges.WeaponStep != 0)
+        {
+            var dir = edges.WeaponStep > 0 ? 1 : -1;
+            edges.WeaponStep = 0;
+            edges.WeaponWheel = 0f;
+            return PickWheelWeaponSlot(player, dir);
+        }
+
+        if (MathF.Abs(edges.WeaponWheel) < 0.5f)
             return -1;
 
-        var dir = edges.WheelY > 0f ? 1 : -1;
-        edges.WheelY = 0f;
-        return PickWheelWeaponSlot(player, dir);
+        var wheelDir = edges.WeaponWheel > 0f ? 1 : -1;
+        edges.WeaponWheel = 0f;
+        return PickWheelWeaponSlot(player, wheelDir);
     }
 
     private static int PickWheelWeaponSlot(WorldPlayerSession player, int dir)
@@ -221,24 +215,11 @@ public class LevelInput(
         _ => player.WeaponsOwned[slot],
     };
 
-    private bool IsFireDown() =>
-        keyboard.IsKeyDown(bindings.Get(DoomControlAction.Fire))
-        || keyboard.IsKeyDown(Keys.RightControl)
-        || mouse.IsMainDown();
-
-    private bool IsUseDown() =>
-        keyboard.IsKeyDown(bindings.Get(DoomControlAction.Use))
-        || keyboard.IsKeyDown(Keys.Space);
-
-    private bool IsStrafeOnDown() =>
-        keyboard.IsKeyDown(bindings.Get(DoomControlAction.StrafeOn))
-        || keyboard.IsKeyDown(Keys.RightAlt)
-        || mouse.IsSecondaryDown();
-
     private struct InputEdges
     {
-        public float MouseX;
-        public float WheelY;
+        public float LookX;
+        public float WeaponWheel;
+        public int WeaponStep;
         public int WeaponChange;
         public bool UsePress;
         public bool FirePress;

@@ -7,7 +7,7 @@ public class ClassicMenuOverlay(
     RootScreen screen,
     RootPerf perf,
     AppUserSettings settings,
-    AppControlBindings bindings,
+    AppControlsMenuAdapter controlsMenu,
     AppSettingsStore settingsStore,
     AppScreenWipe screenWipe,
     AppAudio audio,
@@ -23,6 +23,8 @@ public class ClassicMenuOverlay(
     private string saveEditText = "";
     private string fpsEditText = "";
     private ClassicMenuState state = new() { Selection = new() { Episode = 1, Skill = (int)DoomSkill.Medium } };
+    private InputContextLease menuLease;
+    private InputContextLease textEntryLease;
     private bool inGameContext;
     private bool pendingRenderToggleNotice;
 
@@ -40,7 +42,7 @@ public class ClassicMenuOverlay(
     /// <summary>Reads the display label for save slot <paramref name="slotIndex"/> (0..5).</summary>
     public string GetSlotLabel(int slotIndex) => getSlotLabel != null ? getSlotLabel(slotIndex) : "EMPTY SLOT";
 
-    /// <summary>Consumes a pending HUD notification when the user toggles Classic/Modern rendering via F5.</summary>
+    /// <summary>Consumes a pending HUD notification when the user toggles Classic/Modern rendering.</summary>
     public bool TryConsumeRenderToggleNotice()
     {
         if (!pendingRenderToggleNotice)
@@ -69,12 +71,14 @@ public class ClassicMenuOverlay(
         {
             audio.PlayGlobalSfx("DSPISTOL", 64);
             actions.AdvanceReadThis(ref state);
+            SyncLeases();
             return;
         }
 
         HoverRow(rowIndex);
         audio.PlayGlobalSfx("DSPISTOL", 64);
         actions.ActivateCurrent(ref state, inGameContext, onLoadSlot, BeginSaveSlotEdit, BeginFpsEdit);
+        SyncLeases();
     }
 
     /// <summary>Sets a slider value directly from pointer input on the current page.</summary>
@@ -97,6 +101,8 @@ public class ClassicMenuOverlay(
         if (confirmed)
             ConfirmDialog();
         else actions.GoBack(ref state);
+
+        SyncLeases();
     }
 
     /// <summary>Binds save/load slot callbacks supplied by the world save subsystem.</summary>
@@ -114,6 +120,7 @@ public class ClassicMenuOverlay(
         state.Page = ClassicMenuKind.Main;
         state.Cursor = 0;
         state.InputMode = ClassicMenuInputMode.Normal;
+        SyncLeases();
     }
 
     /// <summary>Closes the menu overlay and resumes gameplay.</summary>
@@ -121,49 +128,77 @@ public class ClassicMenuOverlay(
     {
         state.Open = false;
         state.InputMode = ClassicMenuInputMode.Normal;
+        controlsMenu.CancelCapture();
+        SyncLeases();
     }
 
     /// <summary>Advances the spinning skull timer at 35 Hz.</summary>
     public void Tick() => state.SkullTics++;
 
-    /// <summary>Processes Escape, F1-F10 quick keys, and menu navigation. Returns true when input was consumed.</summary>
+    /// <summary>Processes menu toggle, quick shortcuts, and menu navigation. Returns true when input was consumed.</summary>
     public bool HandleInput(bool inGame)
     {
         inGameContext = inGame;
 
         if (perf.IsCapturingInput)
+        {
+            SyncLeases();
             return true;
+        }
 
         if (state.Open && HandleModalCaptureInput())
-            return true;
-
-        if (HandleGlobalFunctionKeys(inGame))
-            return true;
-
-        if (keyboard.IsKeyPressed(Keys.Escape))
         {
-            HandleEscapeKey();
+            SyncLeases();
+            return true;
+        }
+
+        var controls = controlsMenu.Controls;
+
+        if (HandleGlobalFunctionKeys(inGame, controls))
+        {
+            SyncLeases();
             return true;
         }
 
         if (!state.Open)
+        {
+            if (controls.ToggleMenu.WasPressed)
+            {
+                Open();
+                audio.PlayGlobalSfx("DSSWTCHN", 64);
+                return true;
+            }
+
+            SyncLeases();
             return false;
+        }
 
         if (state.Page is ClassicMenuKind.ConfirmQuit or ClassicMenuKind.ConfirmNightmare or ClassicMenuKind.ConfirmEndGame)
         {
-            HandleConfirmInput();
+            HandleConfirmInput(controls);
+            SyncLeases();
+            return true;
+        }
+
+        if (controls.MenuBack.WasPressed)
+        {
+            actions.GoBack(ref state);
+            audio.PlayGlobalSfx("DSSWTCHX", 64);
+            SyncLeases();
             return true;
         }
 
         if (state.Page == ClassicMenuKind.ReadThis)
         {
-            if (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.Space))
+            if (controls.MenuConfirm.WasPressed)
                 actions.AdvanceReadThis(ref state);
 
+            SyncLeases();
             return true;
         }
 
-        HandleListNavigation(inGame);
+        HandleListNavigation(inGame, controls);
+        SyncLeases();
         return true;
     }
 
@@ -178,43 +213,38 @@ public class ClassicMenuOverlay(
         return false;
     }
 
-    private void HandleEscapeKey()
-    {
-        if (!state.Open)
-        {
-            Open();
-            audio.PlayGlobalSfx("DSSWTCHN", 64);
-            return;
-        }
-
-        actions.GoBack(ref state);
-        audio.PlayGlobalSfx("DSSWTCHX", 64);
-    }
-
-    private void HandleListNavigation(bool inGame)
+    private void HandleListNavigation(bool inGame, AppControls controls)
     {
         var count = actions.GetItemCount(state.Page);
-        var fineStep = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+        var fineStep = controls.MenuFineAdjust.IsDown;
+        var step = controls.MenuNavigate.DigitalStep;
 
-        if (keyboard.IsKeyPressed(Keys.Down) || keyboard.IsKeyPressed(Keys.S))
+        if (step.Y > 0)
         {
             state.Cursor = (state.Cursor + 1) % count;
             audio.PlayGlobalSfx("DSPSTOP", 64);
         }
-
-        if (keyboard.IsKeyPressed(Keys.Up) || keyboard.IsKeyPressed(Keys.W))
+        else if (step.Y < 0)
         {
             state.Cursor = (state.Cursor + count - 1) % count;
             audio.PlayGlobalSfx("DSPSTOP", 64);
         }
 
-        if ((keyboard.IsKeyPressed(Keys.Left) || keyboard.IsKeyPressed(Keys.A)) && actions.AdjustSlider(state, -1, fineStep))
+        if (step.X < 0 && actions.AdjustSlider(state, -1, fineStep))
+            audio.PlayGlobalSfx("DSSTNMOV", 64);
+        else if (step.X > 0 && actions.AdjustSlider(state, 1, fineStep))
             audio.PlayGlobalSfx("DSSTNMOV", 64);
 
-        if ((keyboard.IsKeyPressed(Keys.Right) || keyboard.IsKeyPressed(Keys.D)) && actions.AdjustSlider(state, 1, fineStep))
-            audio.PlayGlobalSfx("DSSTNMOV", 64);
+        if (state.Page == ClassicMenuKind.Controls
+            && state.Cursor < AppControlsMenuAdapter.RowCount
+            && controls.MenuClearBinding.WasPressed
+            && controlsMenu.ClearRow(state.Cursor))
+        {
+            audio.PlayGlobalSfx("DSSWTCHX", 64);
+            return;
+        }
 
-        if (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.Space))
+        if (controls.MenuConfirm.WasPressed)
         {
             audio.PlayGlobalSfx("DSPISTOL", 64);
             actions.ActivateCurrent(ref state, inGame, onLoadSlot, BeginSaveSlotEdit, BeginFpsEdit);
@@ -232,52 +262,51 @@ public class ClassicMenuOverlay(
 
     private void HandleKeyCaptureInput()
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
-        {
-            state.InputMode = ClassicMenuInputMode.Normal;
-            audio.PlayGlobalSfx("DSSWTCHX", 64);
+        if (!controlsMenu.PollCapture(state.Cursor, out var bound))
             return;
-        }
 
-        foreach (var key in AppControlBindings.BindableKeys)
-        {
-            if (keyboard.IsKeyPressed(key))
-            {
-                bindings.Set((DoomControlAction)state.Cursor, key);
-                settingsStore.Save();
-                state.InputMode = ClassicMenuInputMode.Normal;
-                audio.PlayGlobalSfx("DSPISTOL", 64);
-                return;
-            }
-        }
+        state.InputMode = ClassicMenuInputMode.Normal;
+        audio.PlayGlobalSfx(bound ? "DSPISTOL" : "DSSWTCHX", 64);
     }
 
-    private bool HandleGlobalFunctionKeys(bool inGame)
+    private bool HandleGlobalFunctionKeys(bool inGame, AppControls controls)
     {
-        if (keyboard.IsKeyPressed(Keys.F1)) OpenPage(ClassicMenuKind.ReadThis, 0);
-        else if (keyboard.IsKeyPressed(Keys.F2) && inGame) OpenPage(ClassicMenuKind.Save, 0);
-        else if (keyboard.IsKeyPressed(Keys.F3)) OpenPage(ClassicMenuKind.Load, 0);
-        else if (keyboard.IsKeyPressed(Keys.F4)) OpenPage(ClassicMenuKind.Sound, 0);
-        else if (keyboard.IsKeyPressed(Keys.F5))
+        if (controls.QuickHelp.WasPressed) OpenPage(ClassicMenuKind.ReadThis, 0);
+        else if (controls.QuickSaveMenu.WasPressed && inGame) OpenPage(ClassicMenuKind.Save, 0);
+        else if (controls.QuickLoadMenu.WasPressed) OpenPage(ClassicMenuKind.Load, 0);
+        else if (controls.QuickSoundMenu.WasPressed) OpenPage(ClassicMenuKind.Sound, 0);
+        else if (controls.ToggleRenderer.WasPressed)
         {
             actions.ToggleRenderMode();
             screenWipe.Cancel();
             pendingRenderToggleNotice = true;
             audio.PlayGlobalSfx("DSSWTCHN", 64);
         }
-        else if (keyboard.IsKeyPressed(Keys.F7)) { Close(); lifecycle.ShowGamePicker(true); return true; }
-        else if (keyboard.IsKeyPressed(Keys.F8)) { settings.ShowMessages = !settings.ShowMessages; settingsStore.Save(); }
-        else if (keyboard.IsKeyPressed(Keys.F10)) { OpenPage(ClassicMenuKind.ConfirmQuit, 0); state.Selection.QuitIndex++; }
+        else if (controls.SwitchGame.WasPressed) { Close(); lifecycle.ShowGamePicker(true); return true; }
+        else if (controls.ToggleMessages.WasPressed) { settings.ShowMessages = !settings.ShowMessages; settingsStore.Save(); }
+        else if (controls.QuickQuit.WasPressed) { OpenPage(ClassicMenuKind.ConfirmQuit, 0); state.Selection.QuitIndex++; }
 
         return false;
     }
 
-    private void OpenPage(ClassicMenuKind page, int cursor) { state.Open = true; state.Page = page; state.Cursor = cursor; state.Selection.ReadThisPage = 0; }
-
-    private void HandleConfirmInput()
+    private void OpenPage(ClassicMenuKind page, int cursor)
     {
-        if (keyboard.IsKeyPressed(Keys.Y) || keyboard.IsKeyPressed(Keys.Enter)) ConfirmDialog();
-        else if (keyboard.IsKeyPressed(Keys.N) || keyboard.IsKeyPressed(Keys.Space)) actions.GoBack(ref state);
+        state.Open = true;
+        state.Page = page;
+        state.Cursor = cursor;
+        state.Selection.ReadThisPage = 0;
+        SyncLeases();
+    }
+
+    private void HandleConfirmInput(AppControls controls)
+    {
+        if (controls.MenuConfirmYes.WasPressed || controls.MenuConfirm.WasPressed)
+            ConfirmDialog();
+        else if (controls.MenuConfirmNo.WasPressed || controls.MenuBack.WasPressed)
+        {
+            actions.GoBack(ref state);
+            audio.PlayGlobalSfx("DSSWTCHX", 64);
+        }
     }
 
     private void ConfirmDialog()
@@ -325,7 +354,7 @@ public class ClassicMenuOverlay(
             return true;
         }
 
-        if (keyboard.IsKeyPressed(Keys.Enter))
+        if (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.KeypadEnter))
         {
             state.InputMode = ClassicMenuInputMode.Normal;
             audio.PlayGlobalSfx("DSPISTOL", 64);
@@ -345,5 +374,23 @@ public class ClassicMenuOverlay(
         }
 
         return false;
+    }
+
+    private void SyncLeases()
+    {
+        var controls = controlsMenu.Controls;
+        var wantMenu = state.Open;
+
+        if (wantMenu && !menuLease.IsActive)
+            menuLease = controls.MenuContext.Acquire();
+        else if (!wantMenu && menuLease.IsActive)
+            menuLease.Dispose();
+
+        var wantText = state.Open && state.InputMode is ClassicMenuInputMode.EditingSave or ClassicMenuInputMode.EditingFps;
+
+        if (wantText && !textEntryLease.IsActive)
+            textEntryLease = controls.Actions.TextEntryContext.Acquire();
+        else if (!wantText && textEntryLease.IsActive)
+            textEntryLease.Dispose();
     }
 }

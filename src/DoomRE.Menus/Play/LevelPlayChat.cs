@@ -34,7 +34,7 @@ public class LevelPlayChat(
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.Enter))
+        if (keyboard.IsKeyPressed(Keys.Enter) || keyboard.IsKeyPressed(Keys.KeypadEnter))
         {
             var trimmed = text.Trim();
 

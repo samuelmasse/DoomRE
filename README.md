@@ -32,7 +32,7 @@ Both renderers stay loaded at the same time so pressing `F5` (or changing Render
 
 The frontend covers the classic attract loop, DOOM 1 animated `WIA*` intermission maps, Cast Call, inline save-slot naming, runtime IWAD switching, live keybind remapping, persisted window layout, and the 80x25 CP437/ANSI `ENDOOM` screen on exit.
 
-Multiplayer (`DoomRE.Protocol` and `DoomRE.Net`) supports 2 to 4 players over star-topology host-relayed UDP lockstep with `BACKUPTICS = 12`, retransmit recovery, `-extratic`, per-tic consistency checks, Co-op, Deathmatch 1.0 and 2.0 (`-altdeath`), in-place player respawning, `F12` Co-op spy view, `T` chat, and Co-op / Deathmatch intermission scoreboards.
+Multiplayer (`DoomRE.Protocol` and `DoomRE.Net`) supports 2 to 4 players over star-topology host-relayed UDP lockstep with `BACKUPTICS = 12`, retransmit recovery, `-extratic`, per-tic consistency checks, Co-op, Deathmatch 1.0 and 2.0 (`-altdeath`), in-place player respawning, `\` Co-op spy view, `T` chat, and Co-op / Deathmatch intermission scoreboards.
 
 ## WAD files and user data
 
@@ -40,19 +40,20 @@ On first run, DoomRE creates `Documents/My Games/DoomRE/`:
 
 ```text
 Documents/My Games/DoomRE/
-├── wads/        drop DOOM.WAD, DOOM2.WAD, FREEDOOM1.WAD, PWADs here
-├── saves/       doomsav0.dsg .. doomsav5.dsg
-├── doomre.cfg   settings and keybinds
-└── window.toml  persisted release window mode, monitor, VSync, and FPS caps
+├── Wads/          drop DOOM.WAD, DOOM2.WAD, FREEDOOM1.WAD, PWADs here
+├── Saves/         doomsav0.dsg .. doomsav5.dsg
+├── Settings.toml  gameplay, audio, and renderer settings
+├── Controls.toml  keyboard, mouse, and controller bindings
+└── Window.toml    persisted release window mode, monitor, VSync, and FPS caps
 ```
 
 IWAD lookup checks three places in order:
 
 1. Command line (`-iwad <name-or-path>`).
-2. `Documents/My Games/DoomRE/wads/` (and `Documents/My Games/DoomRE/`).
+2. `Documents/My Games/DoomRE/Wads/` (and `Documents/My Games/DoomRE/`).
 3. Steam libraries via `libraryfolders.vdf` on Windows, Linux, and macOS (preferring classic `base/` v1.9 WADs over `rerelease/`).
 
-If no IWAD is found, DoomRE opens a setup screen with links to your `wads` folder, Steam, and Freedoom, and launches automatically as soon as a `.wad` file is dropped in. When more than one IWAD (or PWAD mod) is available and `-iwad` is not passed, a startup picker lets you choose the game and optional mods. You can come back to the picker anytime with `F7` or Options -> Switch Game.
+If no IWAD is found, DoomRE opens a setup screen with links to your `Wads` folder, Steam, and Freedoom, and launches automatically as soon as a `.wad` file is dropped in. When more than one IWAD (or PWAD mod) is available and `-iwad` is not passed, a startup picker lets you choose the game and optional mods. You can come back to the picker anytime with `F7` or Options -> Switch Game.
 
 ## Set up and build
 
@@ -114,25 +115,25 @@ dotnet run --project src/DoomRE -c Release -- -iwad DOOM.WAD -host 2 -warp 1 1 -
 dotnet run --project src/DoomRE -c Release -- -iwad DOOM.WAD -join 127.0.0.1 -port 5029 -extratic
 ```
 
-Pass `-deathmatch` or `-altdeath` on the host for Deathmatch. Press `T` in-game to chat and `F12` in Co-op to cycle spy view.
+Pass `-deathmatch` or `-altdeath` on the host for Deathmatch. Press `T` in-game to chat and `\` in Co-op to cycle spy view.
 
 ## Controls
 
-Settings and bindings are saved in `Documents/My Games/DoomRE/doomre.cfg` and can be rebound in-game under Options -> Controls.
+Gameplay settings are saved in `Documents/My Games/DoomRE/Settings.toml`. All keyboard, mouse, and twin-stick controller bindings are saved in `Documents/My Games/DoomRE/Controls.toml` and core actions can be rebound in-game under Options -> Controls.
 
-| Action                                                     | Default binding                                 |
-| :--------------------------------------------------------- | :---------------------------------------------- |
-| Move / Strafe                                              | `W` `S` / `A` `D` (or `Up` / `Down`)            |
-| Turn / Mouse look                                          | `Left` `Right` / Mouse X                        |
-| Strafe-on                                                  | `Left Alt` / `Right Alt` / Right Mouse          |
-| Fire / Use                                                 | `Left Ctrl` / Left Mouse, `E` / `Space`         |
-| Weapons                                                    | `1` to `7` or Mouse Wheel                       |
-| Run                                                        | `Shift` (or Always Run in Options)              |
-| Automap / Viewport size                                    | `Tab` / `-` `=`                                 |
-| Quick save / Quick load / Chat / Spy / Switch renderer     | `F6` / `F9` / `T` / `F12` / `F5`                |
-| Performance overlay (`Off` -> `Micro` -> `Compact`)        | `` ` `` (backtick)                              |
-| Help / Save / Load / Sound / Switch game / Messages / Quit | `F1` / `F2` / `F3` / `F4` / `F7` / `F8` / `F10` |
-| Borderless fullscreen / Toggle VSync (`Off` / `On`)        | `F11` / `F12`                                   |
+| Action                                                     | Keyboard / Mouse                                | Controller                      |
+| :--------------------------------------------------------- | :---------------------------------------------- | :------------------------------ |
+| Move / Strafe                                              | `W` `S` / `A` `D` (or `Up` / `Down`)            | Left Stick                      |
+| Turn / Look                                                | `Left` `Right` / Mouse X                        | Right Stick                     |
+| Strafe-on                                                  | `Left Alt` / `Right Alt` / Right Mouse          | —                               |
+| Fire / Use                                                 | Left Mouse / `Ctrl`, `E` / `Space`              | `RT` / `R2`, `A` or `X`         |
+| Weapons                                                    | `1` to `7` or Mouse Wheel                       | `LB` / `RB` or D-Pad Left/Right |
+| Run                                                        | `Shift` (or Always Run in Options)              | `LT` / `L2` or `L3`             |
+| Automap / Viewport size                                    | `Tab` / `-` `=`                                 | `Back` or D-Pad Up              |
+| Quick save / Quick load / Chat / Spy / Switch renderer     | `F6` / `F9` / `T` / `\` / `F5`                  | —                               |
+| Performance overlay (`Off` -> `Micro` -> `Compact`)        | `` ` `` (backtick)                              | —                               |
+| Help / Save / Load / Sound / Switch game / Messages / Quit | `F1` / `F2` / `F3` / `F4` / `F7` / `F8` / `F10` | `Start` (Menu)                  |
+| Borderless fullscreen / Toggle VSync (`Off` / `On`)        | `F11` / `F12`                                   | —                               |
 
 ## Architecture and project layout
 

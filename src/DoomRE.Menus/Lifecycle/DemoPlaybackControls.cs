@@ -1,33 +1,30 @@
 namespace DoomRE;
 
-/// <summary>Shared keyboard shortcuts for adjusting demo playback speed or stopping playback early.</summary>
+/// <summary>Shared input actions for adjusting demo playback speed or stopping playback early.</summary>
 public static class DemoPlaybackControls
 {
     public static readonly float[] SpeedSteps = [1f, 2f, 4f, 8f, 16f, 32f, 64f];
 
-    /// <summary>Handles <c>Backspace</c> (abort) and <c>[</c>/<c>]</c> (speed) during active demo playback.</summary>
-    public static bool HandleKeys(
-        RootKeyboard keyboard,
+    /// <summary>Handles demo abort and playback speed step actions during active demo playback.</summary>
+    public static bool HandleActions(
+        AppControls controls,
         WorldSimulationClock simClock,
         AppWorldLifecycle lifecycle,
         out float? newSpeed)
     {
         newSpeed = null;
 
-        if (keyboard.IsKeyPressed(Keys.Backspace))
+        if (controls.DemoAbort.WasPressed)
         {
             lifecycle.AbortDemoPlayback();
             return true;
         }
 
-        if (keyboard.IsKeyPressed(Keys.LeftBracket))
+        var step = controls.DemoSpeed.DigitalStep;
+
+        if (step != 0)
         {
-            newSpeed = StepSpeed(simClock.Speed, -1);
-            simClock.SetSpeed(newSpeed.Value);
-        }
-        else if (keyboard.IsKeyPressed(Keys.RightBracket))
-        {
-            newSpeed = StepSpeed(simClock.Speed, 1);
+            newSpeed = StepSpeed(simClock.Speed, step);
             simClock.SetSpeed(newSpeed.Value);
         }
 

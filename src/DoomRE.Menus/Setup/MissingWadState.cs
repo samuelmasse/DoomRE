@@ -5,10 +5,10 @@ namespace DoomRE;
 public class MissingWadState(
     IGraphicsSession graphics,
     RootScreen screen,
-    RootKeyboard keyboard,
     RootUi ui,
     RootBlendUi blend,
     AppUserPaths userPaths,
+    AppControls controls,
     AppLaunchOptions options,
     AppInstallation installation,
     AppWorldLifecycle lifecycle,
@@ -20,6 +20,7 @@ public class MissingWadState(
     private const string FreedoomDownloadUrl = "https://freedoom.github.io/download.html";
 
     private EntMut panel;
+    private InputContextLease launcherLease;
     private double pollTimer;
     private string status = "Watching My Games and Steam — drop a WAD to launch automatically.";
     private string? pendingPath;
@@ -28,6 +29,7 @@ public class MissingWadState(
     /// <inheritdoc />
     public override void Load()
     {
+        launcherLease = controls.LauncherContext.Acquire();
         userPaths.EnsureDirectories();
         var props = new AppMissingWadProps(
             userPaths.WadsDirectory,
@@ -44,6 +46,8 @@ public class MissingWadState(
     /// <inheritdoc />
     public override void Unload()
     {
+        launcherLease.Dispose();
+
         if (panel.IsAlive)
             NodesRemove(ui.Default.Root, panel);
     }
@@ -51,13 +55,13 @@ public class MissingWadState(
     /// <inheritdoc />
     public override void Update(double time)
     {
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (controls.LauncherBack.WasPressed)
         {
             screen.Close();
             return;
         }
 
-        if (keyboard.IsKeyPressed(Keys.R))
+        if (controls.LauncherRescan.WasPressed)
         {
             TryScanAndLaunch(true);
             return;
@@ -79,7 +83,7 @@ public class MissingWadState(
     {
         userPaths.EnsureDirectories();
         LaunchExternal(userPaths.WadsDirectory);
-        status = "Opened My Games/DoomRE/wads — drop a .wad file to launch.";
+        status = "Opened My Games/DoomRE/Wads — drop a .wad file to launch.";
     }
 
     private void OpenSteam()
@@ -91,7 +95,7 @@ public class MissingWadState(
     private void OpenFreedoom()
     {
         LaunchExternal(FreedoomDownloadUrl);
-        status = "Opened Freedoom download page — extract .wad into wads/.";
+        status = "Opened Freedoom download page — extract .wad into Wads/.";
     }
 
     private void TryScanAndLaunch(bool manual)
@@ -102,7 +106,7 @@ public class MissingWadState(
             pendingSize = 0;
 
             if (manual)
-                status = "No IWAD found yet — drop a .wad into wads/ or install on Steam.";
+                status = "No IWAD found yet — drop a .wad into Wads/ or install on Steam.";
 
             return;
         }

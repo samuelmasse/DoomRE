@@ -3,12 +3,11 @@ namespace DoomRE;
 /// <summary>End-of-level intermission screen (<c>wi_stuff.c</c>) driven by <see cref="WorldIntermissionRunner"/>.</summary>
 [World]
 public class IntermissionState(
-    RootKeyboard keyboard,
-    RootMouse mouse,
     RootUi ui,
     AppLaunchOptions options,
     AppWadContent wadContent,
     AppUserSettings settings,
+    AppControls controls,
     AppPatchCache patches,
     AppDoomText doomText,
     AppFrameBuffer frameBuffer,
@@ -37,6 +36,9 @@ public class IntermissionState(
 
     private readonly DoomTicCmd[] ticCmds = new DoomTicCmd[WorldSession.MaxPlayers];
     private FixedStepClock clock = new(1.0 / WorldSession.TicRate, 0.25, 64);
+    private InputContextLease shortcutsLease;
+    private InputContextLease screensLease;
+    private InputContextLease demoLease;
     private bool pendingAdvance;
     private WorldIntermissionStage lastStage;
 
@@ -46,6 +48,7 @@ public class IntermissionState(
         clock.Reset();
         pendingAdvance = false;
         lastStage = runner.Stage;
+        SyncLeases();
         backdrop.InitAnimations(runner.BackgroundTicks);
         audio.PlayMusic(wadContent.Identity.Mode == DoomGameMode.Commercial ? "D_DM2INT" : "D_INTER", true);
         simClock.BindStepHandler(StepBridgeTick);
@@ -54,6 +57,9 @@ public class IntermissionState(
     /// <inheritdoc />
     public override void Unload()
     {
+        shortcutsLease.Dispose();
+        screensLease.Dispose();
+        demoLease.Dispose();
         doomMenuHost.Hide();
         simClock.ClearStepHandler(StepBridgeTick);
     }
@@ -62,12 +68,14 @@ public class IntermissionState(
     public override void Update(double delta)
     {
         audio.Update(delta);
+        SyncLeases();
 
         if (menu.HandleInput(true))
         {
             if (!lifecycle.IsCurrentState(this))
                 return;
 
+            SyncLeases();
             doomMenuHost.Sync(true);
             return;
         }
@@ -75,15 +83,13 @@ public class IntermissionState(
         if (!lifecycle.IsCurrentState(this))
             return;
 
+        SyncLeases();
         doomMenuHost.Sync(true);
 
-        if (demoRunner.IsPlaying && !menu.IsOpen && DemoPlaybackControls.HandleKeys(keyboard, simClock, lifecycle, out _))
+        if (demoRunner.IsPlaying && !menu.IsOpen && DemoPlaybackControls.HandleActions(controls, simClock, lifecycle, out _))
             return;
 
-        if (!demoRunner.IsPlaying
-            && (keyboard.IsKeyPressed(Keys.Space)
-                || keyboard.IsKeyPressed(Keys.Enter)
-                || (mouse.IsMainPressed() && ui.Mouse.Hovered == default)))
+        if (!demoRunner.IsPlaying && !menu.IsOpen && controls.ScreenContinue.WasPressed && ui.Mouse.Hovered == default)
             pendingAdvance = true;
 
         var timeDemo = demoRunner.IsPlaying && options.TimeDemo;
@@ -320,5 +326,25 @@ public class IntermissionState(
 
         if (p != null)
             frameBuffer.DrawPatch(p, (x, y));
+    }
+
+    private void SyncLeases()
+    {
+        if (!shortcutsLease.IsActive)
+            shortcutsLease = controls.MenuShortcutsContext.Acquire();
+
+        var wantScreens = !menu.IsOpen && !demoRunner.IsPlaying;
+
+        if (wantScreens && !screensLease.IsActive)
+            screensLease = controls.ScreensContext.Acquire();
+        else if (!wantScreens && screensLease.IsActive)
+            screensLease.Dispose();
+
+        var wantDemo = !menu.IsOpen && demoRunner.IsPlaying;
+
+        if (wantDemo && !demoLease.IsActive)
+            demoLease = controls.DemoPlaybackContext.Acquire();
+        else if (!wantDemo && demoLease.IsActive)
+            demoLease.Dispose();
     }
 }

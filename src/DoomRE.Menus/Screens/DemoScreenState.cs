@@ -3,11 +3,10 @@ namespace DoomRE;
 /// <summary>Classic DOOM attract loop (<c>GS_DEMOSCREEN</c>) cycling TITLEPIC, CREDIT, HELP, and demo playback.</summary>
 [App]
 public class DemoScreenState(
-    RootKeyboard keyboard,
-    RootMouse mouse,
     RootUi ui,
     AppWadContent wadContent,
     AppUserSettings settings,
+    AppControls controls,
     AppPatchCache patches,
     AppFrameBuffer frameBuffer,
     AppScreenWipe screenWipe,
@@ -24,6 +23,8 @@ public class DemoScreenState(
     private const int PageDurationTics = 200;
 
     private FixedStepClock clock = new(1.0 / WorldSession.TicRate);
+    private InputContextLease shortcutsLease;
+    private InputContextLease screensLease;
     private int pageTimer;
     private string activePage = "TITLEPIC";
 
@@ -31,6 +32,7 @@ public class DemoScreenState(
     public override void Load()
     {
         clock.Reset();
+        SyncLeases();
         var count = GetSequenceLength();
         lifecycle.AttractSequence = ((lifecycle.AttractSequence % count) + count) % count;
 
@@ -41,21 +43,28 @@ public class DemoScreenState(
     }
 
     /// <inheritdoc />
-    public override void Unload() => doomMenuHost.Hide();
+    public override void Unload()
+    {
+        shortcutsLease.Dispose();
+        screensLease.Dispose();
+        doomMenuHost.Hide();
+    }
 
     /// <inheritdoc />
     public override void Update(double delta)
     {
         audio.Update(delta);
+        SyncLeases();
 
         var menuConsumed = menu.HandleInput(false);
 
         if (!lifecycle.IsCurrentState(this))
             return;
 
-        if (!menuConsumed && IsAnyStartKeyPressed())
+        if (!menuConsumed && !menu.IsOpen && controls.ScreenContinue.WasPressed && ui.Mouse.Hovered == default)
             menu.Open();
 
+        SyncLeases();
         doomMenuHost.Sync(true);
 
         var steps = clock.Accumulate(delta);
@@ -161,8 +170,16 @@ public class DemoScreenState(
     private int GetSequenceLength() =>
         wadContent.Identity.Mode == DoomGameMode.Retail && wadContent.Archive.FindLump("DEMO4") >= 0 ? 8 : 6;
 
-    private bool IsAnyStartKeyPressed() =>
-        keyboard.IsKeyPressed(Keys.Enter)
-        || keyboard.IsKeyPressed(Keys.Space)
-        || (mouse.IsMainPressed() && ui.Mouse.Hovered == default);
+    private void SyncLeases()
+    {
+        if (!shortcutsLease.IsActive)
+            shortcutsLease = controls.MenuShortcutsContext.Acquire();
+
+        var wantScreens = !menu.IsOpen;
+
+        if (wantScreens && !screensLease.IsActive)
+            screensLease = controls.ScreensContext.Acquire();
+        else if (!wantScreens && screensLease.IsActive)
+            screensLease.Dispose();
+    }
 }

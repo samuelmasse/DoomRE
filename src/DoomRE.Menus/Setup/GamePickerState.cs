@@ -5,11 +5,11 @@ namespace DoomRE;
 public class GamePickerState(
     IGraphicsSession graphics,
     RootScreen screen,
-    RootKeyboard keyboard,
     RootPerf perf,
     RootUi ui,
     RootBlendUi blend,
     AppUserPaths userPaths,
+    AppControls controls,
     AppWadContent wadContent,
     AppInstallation installation,
     AppWorldLifecycle lifecycle,
@@ -28,22 +28,32 @@ public class GamePickerState(
     private List<AppGamePickerRow> rows = [];
     private List<AppGamePickerMod> mods = [];
     private string modsLocation = string.Empty;
+    private InputContextLease launcherLease;
+    private InputContextLease textEntryLease;
     private PickerUiState state;
 
     /// <inheritdoc />
     public override void Load()
     {
         state = new() { KeyboardIndex = -1, Filter = string.Empty };
+        launcherLease = controls.LauncherContext.Acquire();
         RefreshCatalog(true);
         RebuildUi();
     }
 
     /// <inheritdoc />
-    public override void Unload() => DestroyPanel();
+    public override void Unload()
+    {
+        textEntryLease.Dispose();
+        launcherLease.Dispose();
+        DestroyPanel();
+    }
 
     /// <inheritdoc />
     public override void Update(double time)
     {
+        SyncTextEntryLease();
+
         if (state.PendingLaunch.HasValue)
         {
             var chosen = state.PendingLaunch.Value;
@@ -52,7 +62,7 @@ public class GamePickerState(
             return;
         }
 
-        if (HandleKeyboard())
+        if (HandleInput())
             return;
 
         state.PollTimer += time;
@@ -69,25 +79,31 @@ public class GamePickerState(
     /// <inheritdoc />
     public override void Render() => graphics.Clear(blend.S.Palette.AppBackground);
 
-    private bool HandleKeyboard()
+    private bool HandleInput()
     {
         if (perf.IsCapturingInput)
             return true;
 
         if (state.ShowSettings)
         {
-            if (keyboard.IsKeyPressed(Keys.Escape) && !IsSettingsOverlayBusy())
+            if (controls.LauncherBack.WasPressed && !IsSettingsOverlayBusy())
                 CloseSettings();
             return true;
         }
 
         var filterFocused = handle?.FilterField is { IsAlive: true, IsFocusedR: true };
-        if (keyboard.IsKeyPressed(Keys.Escape) && !filterFocused) { CancelOrQuit(); return true; }
+        if (controls.LauncherBack.WasPressed && !filterFocused) { CancelOrQuit(); return true; }
         if (rows.Count == 0) return false;
-        if (keyboard.IsKeyPressedRepeated(Keys.Down)) { MoveSelection(1); return true; }
-        if (keyboard.IsKeyPressedRepeated(Keys.Up)) { MoveSelection(-1); return true; }
 
-        if (keyboard.IsKeyPressed(Keys.Enter)
+        var navStep = controls.LauncherNavigate.DigitalStep;
+
+        if (navStep != 0)
+        {
+            MoveSelection(navStep);
+            return true;
+        }
+
+        if (controls.LauncherConfirm.WasPressed
             && state.KeyboardIndex >= 0
             && state.KeyboardIndex < rows.Count
             && MatchesFilter(rows[state.KeyboardIndex]))
@@ -97,6 +113,17 @@ public class GamePickerState(
         }
 
         return false;
+    }
+
+    private void SyncTextEntryLease()
+    {
+        var typing = (handle?.FilterField is { IsAlive: true, IsFocusedR: true })
+            || (state.ShowSettings && IsSettingsOverlayBusy());
+
+        if (typing && !textEntryLease.IsActive)
+            textEntryLease = controls.Actions.TextEntryContext.Acquire();
+        else if (!typing && textEntryLease.IsActive)
+            textEntryLease.Dispose();
     }
 
     private void MoveSelection(int delta)

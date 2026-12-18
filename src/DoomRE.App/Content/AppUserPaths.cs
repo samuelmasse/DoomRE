@@ -4,34 +4,30 @@ namespace DoomRE;
 [App]
 public class AppUserPaths
 {
-    private readonly string rootDirectory;
+    private readonly GameUserPaths paths = new("DoomRE");
 
     /// <summary>Gets the root user data directory (<c>Documents/My Games/DoomRE</c>).</summary>
-    public string RootDirectory => rootDirectory;
-    /// <summary>Gets the drop-in WAD directory (<c>Documents/My Games/DoomRE/wads</c>).</summary>
-    public string WadsDirectory => Path.Combine(rootDirectory, "wads");
-    /// <summary>Gets the savegame directory (<c>Documents/My Games/DoomRE/saves</c>).</summary>
-    public string SavesDirectory => Path.Combine(rootDirectory, "saves");
-    /// <summary>Gets the persisted configuration file path (<c>Documents/My Games/DoomRE/doomre.cfg</c>).</summary>
-    public string ConfigPath => Path.Combine(rootDirectory, "doomre.cfg");
-    /// <summary>Gets the persisted window configuration file path (<c>Documents/My Games/DoomRE/window.toml</c>).</summary>
-    public string WindowConfigPath => Path.Combine(rootDirectory, "window.toml");
+    public string RootDirectory => paths.RootDirectory;
 
-    /// <summary>Resolves the active user directory root for the current user account.</summary>
-    public AppUserPaths()
-    {
-        var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+    /// <summary>Gets the drop-in WAD directory (<c>Documents/My Games/DoomRE/Wads</c>).</summary>
+    public string WadsDirectory => paths.Resolve("Wads");
 
-        if (string.IsNullOrWhiteSpace(docs))
-            docs = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+    /// <summary>Gets the savegame directory (<c>Documents/My Games/DoomRE/Saves</c>).</summary>
+    public string SavesDirectory => paths.SavesDirectory;
 
-        rootDirectory = Path.Combine(docs, "My Games", "DoomRE");
-    }
+    /// <summary>Gets the persisted settings file path (<c>Documents/My Games/DoomRE/Settings.toml</c>).</summary>
+    public string SettingsPath => paths.SettingsPath;
 
-    /// <summary>Creates the DoomRE root, <c>wads/</c>, and <c>saves/</c> directories if they do not exist.</summary>
+    /// <summary>Gets the persisted window configuration file path (<c>Documents/My Games/DoomRE/Window.toml</c>).</summary>
+    public string WindowConfigPath => paths.WindowConfigPath;
+
+    /// <summary>Gets the persisted controls configuration file path (<c>Documents/My Games/DoomRE/Controls.toml</c>).</summary>
+    public string ControlsConfigPath => paths.ControlsConfigPath;
+
+    /// <summary>Creates the DoomRE root, <c>Wads/</c>, and <c>Saves/</c> directories if they do not exist.</summary>
     public void EnsureDirectories()
     {
-        Directory.CreateDirectory(rootDirectory);
+        paths.EnsureCreated();
         Directory.CreateDirectory(WadsDirectory);
         Directory.CreateDirectory(SavesDirectory);
     }

@@ -4,10 +4,10 @@ namespace DoomRE;
 [Level]
 public class LevelPlayState(
     RootKeyboard keyboard,
-    RootInputActions inputActions,
     RootPerf perf,
     AppLaunchOptions options,
     AppUserSettings settings,
+    AppControls controls,
     AppFrameBuffer frameBuffer,
     AppScreenWipe screenWipe,
     AppVulkanPresenter presenter,
@@ -33,13 +33,14 @@ public class LevelPlayState(
 {
     private readonly DoomTicCmd[] ticCmds = new DoomTicCmd[WorldSession.MaxPlayers];
     private FixedStepClock clock = new(1.0 / WorldSession.TicRate, 0.25, 64);
-    private InputContextLease textEntryLease;
+    private ContextLeases leases;
     private bool mouseCaptured;
 
     /// <inheritdoc />
     public override void Load()
     {
         clock.Reset();
+        SyncContextLeases();
         UpdateMouseCapture();
         audioDriver.StartLevelMusic();
         simClock.BindStepHandler(StepBridgeTick);
@@ -48,7 +49,7 @@ public class LevelPlayState(
     /// <inheritdoc />
     public override void Unload()
     {
-        textEntryLease.Dispose();
+        leases.DisposeAll();
         doomMenuHost.Hide();
         simClock.ClearStepHandler(StepBridgeTick);
         levelInput.SetMouseCapture(false);
@@ -58,12 +59,7 @@ public class LevelPlayState(
     public override void Update(double delta)
     {
         audio.Update(delta);
-        var suppressHotkeys = chat.IsComposing || menu.State.InputMode != ClassicMenuInputMode.Normal;
-
-        if (suppressHotkeys && !textEntryLease.IsActive)
-            textEntryLease = inputActions.TextEntryContext.Acquire();
-        else if (!suppressHotkeys && textEntryLease.IsActive)
-            textEntryLease.Dispose();
+        SyncContextLeases();
 
         if (chat.IsComposing)
         {
@@ -87,7 +83,7 @@ public class LevelPlayState(
             {
                 if (demoRunner.IsPlaying)
                 {
-                    if (DemoPlaybackControls.HandleKeys(keyboard, simClock, lifecycle, out var newSpeed))
+                    if (DemoPlaybackControls.HandleActions(controls, simClock, lifecycle, out var newSpeed))
                         return;
 
                     if (newSpeed.HasValue)
@@ -97,6 +93,8 @@ public class LevelPlayState(
                 HandleGameplayUiKeys();
             }
         }
+
+        SyncContextLeases();
 
         var timeDemo = demoRunner.IsPlaying && options.TimeDemo;
         var paused = simClock.IsPaused || simClock.Speed <= 0.0001f;
@@ -191,13 +189,13 @@ public class LevelPlayState(
         var player = session.Players[session.State.Totals.ConsolePlayer];
         levelInput.PollFrameEdges();
 
-        if (demoRunner.IsRecording && keyboard.IsKeyPressed(Keys.Q))
+        if (demoRunner.IsRecording && controls.StopDemoRecord.WasPressed)
         {
             lifecycle.ShowDemoScreen();
             return;
         }
 
-        automap.HandleInput(keyboard, player);
+        automap.HandleInput(controls, player);
 
         if (!demoRunner.IsPlaying && !demoRunner.IsRecording)
             cheats.ProcessText(keyboard.Text, player);
@@ -211,10 +209,10 @@ public class LevelPlayState(
 
         if (!automap.IsActive)
         {
-            if (keyboard.IsKeyPressed(Keys.Equal) || keyboard.IsKeyPressed(Keys.KeypadAdd))
-                settings.ScreenBlocks++;
-            else if (keyboard.IsKeyPressed(Keys.Minus) || keyboard.IsKeyPressed(Keys.KeypadSubtract))
-                settings.ScreenBlocks--;
+            var sizeStep = controls.ScreenSize.DigitalStep;
+
+            if (sizeStep != 0)
+                settings.ScreenBlocks += sizeStep;
         }
 
         HandleGameplayHotkeys();
@@ -222,14 +220,14 @@ public class LevelPlayState(
 
     private void HandleGameplayHotkeys()
     {
-        if (keyboard.IsKeyPressed(Keys.F6)) lifecycle.SaveSlot(lifecycle.LastSaveSlot);
-        else if (keyboard.IsKeyPressed(Keys.F9)) { lifecycle.LoadSlot(lifecycle.LastSaveSlot); return; }
+        if (controls.QuickSave.WasPressed) lifecycle.SaveSlot(lifecycle.LastSaveSlot);
+        else if (controls.QuickLoad.WasPressed) { lifecycle.LoadSlot(lifecycle.LastSaveSlot); return; }
 
-        if (keyboard.IsKeyPressed(Keys.F12) && session.State.Rules.IsNetGame && session.State.Rules.Deathmatch == 0)
+        if (controls.SpyNext.WasPressed && session.State.Rules.IsNetGame && session.State.Rules.Deathmatch == 0)
             CycleSpyPlayer();
 
-        if (session.State.Rules.IsNetGame && keyboard.IsKeyPressed(Keys.T)) { chat.BeginCompose(); return; }
-        if (keyboard.IsKeyPressed(Keys.Pause)) session.State.IsPaused = !session.State.IsPaused;
+        if (session.State.Rules.IsNetGame && controls.Chat.WasPressed) { chat.BeginCompose(); return; }
+        if (controls.PauseGame.WasPressed) session.State.IsPaused = !session.State.IsPaused;
     }
 
     private bool StepOneTic()
@@ -348,6 +346,45 @@ public class LevelPlayState(
         {
             mouseCaptured = wantCapture;
             levelInput.SetMouseCapture(wantCapture);
+        }
+    }
+
+    private void SyncContextLeases()
+    {
+        var playing = !menu.IsOpen && !chat.IsComposing && !perf.IsCapturingInput;
+        SetLease(ref leases.MenuShortcuts, controls.MenuShortcutsContext, !chat.IsComposing && !perf.IsCapturingInput);
+        SetLease(ref leases.Gameplay, controls.GameplayContext, playing);
+        SetLease(ref leases.Automap, controls.AutomapContext, playing && automap.IsActive);
+        SetLease(ref leases.AutomapPan, controls.AutomapPanContext, playing && automap.IsActive && !automap.IsFollow);
+        SetLease(ref leases.DemoPlayback, controls.DemoPlaybackContext, playing && demoRunner.IsPlaying);
+        SetLease(ref leases.TextEntry, controls.Actions.TextEntryContext, chat.IsComposing);
+    }
+
+    private static void SetLease(ref InputContextLease lease, InputContext context, bool active)
+    {
+        if (active && !lease.IsActive)
+            lease = context.Acquire();
+        else if (!active && lease.IsActive)
+            lease.Dispose();
+    }
+
+    private struct ContextLeases
+    {
+        public InputContextLease MenuShortcuts;
+        public InputContextLease Gameplay;
+        public InputContextLease Automap;
+        public InputContextLease AutomapPan;
+        public InputContextLease DemoPlayback;
+        public InputContextLease TextEntry;
+
+        public void DisposeAll()
+        {
+            MenuShortcuts.Dispose();
+            Gameplay.Dispose();
+            Automap.Dispose();
+            AutomapPan.Dispose();
+            DemoPlayback.Dispose();
+            TextEntry.Dispose();
         }
     }
 }

@@ -6,7 +6,7 @@ public class ClassicMenuActions(
     RootScreen screen,
     AppWadContent wadContent,
     AppUserSettings settings,
-    AppControlBindings bindings,
+    AppControlsMenuAdapter controlsMenu,
     AppSettingsStore settingsStore,
     AppPatchCache patches,
     AppAudio audio,
@@ -23,7 +23,7 @@ public class ClassicMenuActions(
         ClassicMenuKind.Options => 7,
         ClassicMenuKind.Sound => 3,
         ClassicMenuKind.VideoGameplay => VideoMenuOptions.RowCount,
-        ClassicMenuKind.Controls => AppControlBindings.ActionCount + 1,
+        ClassicMenuKind.Controls => AppControlsMenuAdapter.RowCount + 1,
         ClassicMenuKind.Load or ClassicMenuKind.Save => AppSavePaths.SlotCount,
         _ => 1,
     };
@@ -294,13 +294,13 @@ public class ClassicMenuActions(
 
     private void ActivateControls(ref ClassicMenuState state)
     {
-        if (state.Cursor == AppControlBindings.ActionCount)
+        if (state.Cursor == AppControlsMenuAdapter.RowCount)
         {
-            bindings.ResetDefaults();
-            settingsStore.Save();
+            controlsMenu.ResetDefaults();
             return;
         }
 
         state.InputMode = ClassicMenuInputMode.CapturingKey;
+        controlsMenu.BeginCapture(state.Cursor);
     }
 }

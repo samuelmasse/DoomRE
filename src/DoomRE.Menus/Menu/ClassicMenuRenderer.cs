@@ -7,7 +7,7 @@ public class ClassicMenuRenderer(
     AppWadContent wadContent,
     AppRemasterAssets remaster,
     AppUserSettings settings,
-    AppControlBindings bindings,
+    AppControlsMenuAdapter controlsMenu,
     AppPatchCache patches,
     AppDoomText doomText,
     AppFrameBuffer frameBuffer)
@@ -21,12 +21,12 @@ public class ClassicMenuRenderer(
 
     private static readonly string[] QuitMessages =
     [
-        "please don't leave, there's more\ndemons to toast!\n\n(press y to quit)",
-        "let's beat it -- this is turning\ninto a bloodbath!\n\n(press y to quit)",
-        "i wouldn't leave if i were you.\ndos is much worse.\n\n(press y to quit)",
-        "don't leave yet -- there's a\ndemon around that corner!\n\n(press y to quit)",
-        "ya know, next time you come in here\ni'm gonna toast ya.\n\n(press y to quit)",
-        "go ahead and leave. see if i care.\n\n(press y to quit)",
+        "please don't leave, there's more\ndemons to toast!",
+        "let's beat it -- this is turning\ninto a bloodbath!",
+        "i wouldn't leave if i were you.\ndos is much worse.",
+        "don't leave yet -- there's a\ndemon around that corner!",
+        "ya know, next time you come in here\ni'm gonna toast ya.",
+        "go ahead and leave. see if i care.",
     ];
 
     /// <summary>Draws the active menu page onto <see cref="AppFrameBuffer"/>.</summary>
@@ -51,12 +51,14 @@ public class ClassicMenuRenderer(
             case ClassicMenuKind.Load: DrawSlots(state, "M_LOADG", getSlotLabel, saveEditText); break;
             case ClassicMenuKind.Save: DrawSlots(state, "M_SAVEG", getSlotLabel, saveEditText); break;
             case ClassicMenuKind.ReadThis: DrawReadThis(state); break;
-            case ClassicMenuKind.ConfirmQuit: DrawDialog(QuitMessages[state.Selection.QuitIndex % QuitMessages.Length]); break;
+            case ClassicMenuKind.ConfirmQuit:
+                DrawConfirmDialog(QuitMessages[state.Selection.QuitIndex % QuitMessages.Length], "TO QUIT");
+                break;
             case ClassicMenuKind.ConfirmEndGame:
-                DrawDialog("are you sure you want to end the game?\n\n(press y or n)");
+                DrawConfirmDialog("are you sure you want to end the game?", "TO CONFIRM");
                 break;
             case ClassicMenuKind.ConfirmNightmare:
-                DrawDialog("are you sure? this skill level\nisn't even remotely fair.\n\n(press y or n)");
+                DrawConfirmDialog("are you sure? this skill level\nisn't even remotely fair.", "TO CONFIRM");
                 break;
         }
     }
@@ -118,12 +120,13 @@ public class ClassicMenuRenderer(
 
     private void DrawVideoGameplay(in ClassicMenuState state, string fpsEditText)
     {
+        var controls = controlsMenu.Controls;
         doomText.DrawCenteredText(VideoMenuOptions.HeaderY, "VIDEO & GAMEPLAY");
 
         for (var i = 0; i < VideoMenuOptions.RowCount; i++)
         {
             var y = VideoMenuOptions.StartY + i * VideoMenuOptions.RowPitch;
-            doomText.DrawText(VideoMenuOptions.LeftX, y, VideoMenuOptions.GetRowLabel(i));
+            doomText.DrawText(VideoMenuOptions.LeftX, y, VideoMenuOptions.GetRowLabel(i, controls));
             var editingFps = state.InputMode == ClassicMenuInputMode.EditingFps && state.Cursor == i;
             var value = editingFps
                 ? $"{fpsEditText}_"
@@ -133,7 +136,7 @@ public class ClassicMenuRenderer(
                 doomText.DrawText(VideoMenuOptions.RightX, y, value);
         }
 
-        var hint = VideoMenuOptions.GetFooterHint(state);
+        var hint = VideoMenuOptions.GetFooterHint(state, controls);
 
         if (hint.Length > 0)
             doomText.DrawCenteredText(VideoMenuOptions.HintY, hint);
@@ -167,25 +170,25 @@ public class ClassicMenuRenderer(
 
     private void DrawControls(in ClassicMenuState state)
     {
-        doomText.DrawCenteredText(8, "KEY BINDINGS");
+        doomText.DrawCenteredText(8, "CONTROLS");
 
-        for (var i = 0; i < AppControlBindings.ActionCount; i++)
+        for (var i = 0; i < AppControlsMenuAdapter.RowCount; i++)
         {
-            var action = (DoomControlAction)i;
-            var y = 23 + i * 11;
-            doomText.DrawText(56, y, AppControlBindings.GetLabel(action));
+            var y = 22 + i * 10;
+            doomText.DrawText(56, y, controlsMenu.GetLabel(i));
             var right = state.InputMode == ClassicMenuInputMode.CapturingKey && state.Cursor == i
-                ? "PRESS KEY..."
-                : AppControlBindings.FormatKeyName(bindings.Get(action));
+                ? "PRESS INPUT..."
+                : controlsMenu.FormatValue(i);
             doomText.DrawText(196, y, right);
         }
 
-        const int resetY = 138;
+        const int resetY = 136;
         doomText.DrawText(56, resetY, "RESET DEFAULTS");
-        doomText.DrawCenteredText(155, "ENTER: REBIND   ESC: BACK");
+        doomText.DrawCenteredText(154, controlsMenu.FormatFooterHint());
+        doomText.DrawCenteredText(166, "EDIT CONTROLS.TOML FOR ALL");
 
-        var skullY = state.Cursor < AppControlBindings.ActionCount
-            ? 23 + state.Cursor * 11 - 1
+        var skullY = state.Cursor < AppControlsMenuAdapter.RowCount
+            ? 22 + state.Cursor * 10 - 1
             : resetY - 1;
         DrawSkull(state.SkullTics, 56, skullY);
     }
@@ -235,10 +238,16 @@ public class ClassicMenuRenderer(
         DrawPatch(name, 0, 0);
     }
 
-    private void DrawDialog(string message)
+    private void DrawConfirmDialog(string message, string actionSuffix)
     {
+        var controls = controlsMenu.Controls;
+        var yes = controls.FormatUpperPrompt(
+            controls.IsGamepadActive ? controls.MenuConfirm.Id : controls.MenuConfirmYes.Id, "Y");
+        var no = controls.FormatUpperPrompt(
+            controls.IsGamepadActive ? controls.MenuBack.Id : controls.MenuConfirmNo.Id, "N");
         frameBuffer.FillRect((20, 66), (280, 68), 0);
         doomText.DrawMultilineText(32, 76, message, message.Length, 10);
+        doomText.DrawCenteredText(116, $"({yes} {actionSuffix} / {no} TO CANCEL)");
     }
 
     private void DrawThermo(int x, int y, int width, int dot)

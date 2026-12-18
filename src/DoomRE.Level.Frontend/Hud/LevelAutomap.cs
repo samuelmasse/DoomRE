@@ -54,47 +54,48 @@ public class LevelAutomap(
             state.Center = (mo.Position.X >> Fixed16.FracBits, mo.Position.Y >> Fixed16.FracBits);
     }
 
-    /// <summary>Handles automap-specific toggle, zoom, grid, follow, pan, and mark keys.</summary>
-    public void HandleInput(RootKeyboard keyboard, WorldPlayerSession player)
+    /// <summary>Handles automap-specific toggle, zoom, grid, follow, pan, and mark actions.</summary>
+    public void HandleInput(AppControls controls, WorldPlayerSession player)
     {
-        if (keyboard.IsKeyPressed(Keys.Tab))
+        if (controls.ToggleAutomap.WasPressed)
             Toggle(player);
 
         if (!state.Active)
             return;
 
-        if (keyboard.IsKeyPressed(Keys.F))
+        if (controls.AutomapFollow.WasPressed)
         {
             state.Follow = !state.Follow;
             player.Data.Message = state.Follow ? "Follow Mode ON" : "Follow Mode OFF";
         }
 
-        if (keyboard.IsKeyPressed(Keys.G))
+        if (controls.AutomapGrid.WasPressed)
         {
             state.Grid = !state.Grid;
             player.Data.Message = state.Grid ? "Grid ON" : "Grid OFF";
         }
 
-        if (keyboard.IsKeyPressed(Keys.M))
+        if (controls.AutomapAddMark.WasPressed)
             AddMark(player);
 
-        if (keyboard.IsKeyPressed(Keys.C))
+        if (controls.AutomapClearMarks.WasPressed)
         {
             marks.Clear();
             player.Data.Message = "All Marks Cleared";
         }
 
-        if (keyboard.IsKeyPressed(Keys.D0))
+        if (controls.AutomapToggleZoom.WasPressed)
             state.Scale = state.Scale > 0.04f ? 0.025f : 0.06f;
 
-        if (keyboard.IsKeyDown(Keys.Equal) || keyboard.IsKeyDown(Keys.KeypadAdd))
-            state.Scale = Math.Min(MaxScale, state.Scale * 1.04f);
+        var zoom = controls.AutomapZoom.Value;
 
-        if (keyboard.IsKeyDown(Keys.Minus) || keyboard.IsKeyDown(Keys.KeypadSubtract))
-            state.Scale = Math.Max(MinScale, state.Scale * 0.96f);
+        if (zoom > 0f)
+            state.Scale = Math.Min(MaxScale, state.Scale * (1f + 0.04f * zoom));
+        else if (zoom < 0f)
+            state.Scale = Math.Max(MinScale, state.Scale * (1f + 0.04f * zoom));
 
         if (!state.Follow)
-            PanWithKeys(keyboard);
+            Pan(controls.AutomapPan.Value);
     }
 
     /// <summary>Draws the full-viewport vector automap onto <see cref="AppFrameBuffer"/>.</summary>
@@ -144,24 +145,14 @@ public class LevelAutomap(
         player.Data.Message = $"Marked Spot {marks.Count - 1}";
     }
 
-    private void PanWithKeys(RootKeyboard keyboard)
+    private void Pan(Vec2 pan)
     {
-        var step = Math.Max(4, (int)(4.0f / state.Scale));
-        var cx = state.Center.X;
-        var cy = state.Center.Y;
+        if (pan == Vec2.Zero)
+            return;
 
-        if (keyboard.IsKeyDown(Keys.Up))
-            cy += step;
-
-        if (keyboard.IsKeyDown(Keys.Down))
-            cy -= step;
-
-        if (keyboard.IsKeyDown(Keys.Right))
-            cx += step;
-
-        if (keyboard.IsKeyDown(Keys.Left))
-            cx -= step;
-
+        var step = Math.Max(4f, 4.0f / state.Scale);
+        var cx = state.Center.X + (int)MathF.Round(pan.X * step);
+        var cy = state.Center.Y - (int)MathF.Round(pan.Y * step);
         state.Center = (cx, cy);
     }
 

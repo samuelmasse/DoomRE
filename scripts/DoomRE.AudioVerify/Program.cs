@@ -4,7 +4,7 @@ var iwads = installation.DiscoverClassicIwads();
 if (iwads.Count == 0)
 {
     Console.Error.WriteLine(
-        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam or drop IWADs into Documents/My Games/DoomRE/wads.");
+        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam or drop IWADs into Documents/My Games/DoomRE/Wads.");
     return 1;
 }
 

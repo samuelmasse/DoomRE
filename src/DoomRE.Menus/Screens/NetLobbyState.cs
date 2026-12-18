@@ -3,8 +3,8 @@ namespace DoomRE;
 /// <summary>Waiting-for-players UDP multiplayer lobby state displayed until the lockstep handshake completes.</summary>
 [App]
 public class NetLobbyState(
-    RootKeyboard keyboard,
     AppUserSettings settings,
+    AppControls controls,
     AppPatchCache patches,
     AppDoomText doomText,
     AppFrameBuffer frameBuffer,
@@ -13,13 +13,21 @@ public class NetLobbyState(
     NetLockstepSession net,
     AppWorldLifecycle lifecycle) : State
 {
+    private InputContextLease launcherLease;
+
+    /// <inheritdoc />
+    public override void Load() => launcherLease = controls.LauncherContext.Acquire();
+
+    /// <inheritdoc />
+    public override void Unload() => launcherLease.Dispose();
+
     /// <inheritdoc />
     public override void Update(double delta)
     {
         audio.Update(delta);
         net.Poll();
 
-        if (keyboard.IsKeyPressed(Keys.Escape))
+        if (controls.LauncherBack.WasPressed)
         {
             net.Close();
             lifecycle.ShowDemoScreen();
@@ -43,9 +51,10 @@ public class NetLobbyState(
         var header = net.IsHost
             ? $"HOSTING {net.PlayerCount}-PLAYER LOCKSTEP GAME"
             : "JOINING LOCKSTEP GAME...";
+        var backKey = controls.FormatUpperPrompt(controls.LauncherBack.Id, "ESC");
         doomText.DrawCenteredText(80, header);
         doomText.DrawCenteredText(98, "WAITING FOR ALL PLAYERS");
-        doomText.DrawCenteredText(116, "PRESS ESC TO CANCEL");
+        doomText.DrawCenteredText(116, $"PRESS {backKey} TO CANCEL");
         presenter.Present(frameBuffer.Pixels, 0, settings.GammaLevel, AppVulkanPresenter.ClassicDisplayAspect);
     }
 }

@@ -1,6 +1,6 @@
 namespace DoomRE;
 
-/// <summary>Resolves savegame slot paths under <c>Documents/My Games/DoomRE/saves/</c> and reads slot headers.</summary>
+/// <summary>Resolves savegame slot paths under <c>Documents/My Games/DoomRE/Saves/</c> and reads slot headers.</summary>
 [App]
 public class AppSavePaths(AppUserPaths userPaths)
 {

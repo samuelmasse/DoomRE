@@ -7,7 +7,7 @@ public class AppDoomMenu(
     AppWadContent wadContent,
     AppRemasterAssets remaster,
     AppUserSettings settings,
-    AppControlBindings bindings,
+    AppControlsMenuAdapter controlsMenu,
     AppDoomUiTextures textures,
     AppDoomMenuWidgets widgets,
     ClassicMenuOverlay menu,
@@ -116,6 +116,7 @@ public class AppDoomMenu(
                 }
                 else if (page == ClassicMenuKind.VideoGameplay)
                 {
+                    var controls = controlsMenu.Controls;
                     widgets.MountCenteredHeader(stage, VideoMenuOptions.HeaderY, "VIDEO & GAMEPLAY");
                     const float rightOffset = VideoMenuOptions.RightX - VideoMenuOptions.LeftX;
 
@@ -129,7 +130,7 @@ public class AppDoomMenu(
                             rightOffset,
                             256f,
                             row,
-                            () => VideoMenuOptions.GetRowLabel(row),
+                            () => VideoMenuOptions.GetRowLabel(row, controls),
                             () => menu.State.InputMode == ClassicMenuInputMode.EditingFps && menu.State.Cursor == row
                                 ? $"{menu.FpsEditText}_"
                                 : VideoMenuOptions.GetRowValue(row, settings, screen, monitorScratch));
@@ -141,14 +142,14 @@ public class AppDoomMenu(
                         (VideoMenuOptions.LeftX, VideoMenuOptions.StartY + lastRow * VideoMenuOptions.RowPitch),
                         256f,
                         lastRow,
-                        () => VideoMenuOptions.GetRowLabel(lastRow));
+                        () => VideoMenuOptions.GetRowLabel(lastRow, controls));
                     Node(stage, out var hintNode)
                         .SizeRelativeV(Vec2.Zero)
                         .OffsetF(() => (0f, VideoMenuOptions.HintY * widgets.StageScale().Y))
                         .SizeF(() => (320f * widgets.StageScale().X, 11f * widgets.StageScale().Y))
                         .OnDrawF(() =>
                         {
-                            var hint = VideoMenuOptions.GetFooterHint(menu.State);
+                            var hint = VideoMenuOptions.GetFooterHint(menu.State, controls);
 
                             if (hint.Length == 0)
                                 return;
@@ -175,29 +176,42 @@ public class AppDoomMenu(
                 }
                 else if (page == ClassicMenuKind.Controls)
                 {
-                    widgets.MountCenteredHeader(stage, 8f, "KEY BINDINGS");
+                    widgets.MountCenteredHeader(stage, 8f, "CONTROLS");
 
-                    for (var i = 0; i < AppControlBindings.ActionCount; i++)
+                    for (var i = 0; i < AppControlsMenuAdapter.RowCount; i++)
                     {
                         var idx = i;
-                        var action = (DoomControlAction)i;
                         widgets.MountTwoColumnTextRow(
                             stage,
-                            (56f, 23f + i * 11f),
+                            (56f, 22f + i * 10f),
                             140f,
                             220f,
                             idx,
-                            () => AppControlBindings.GetLabel(action),
+                            () => controlsMenu.GetLabel(idx),
                             () => menu.State.InputMode == ClassicMenuInputMode.CapturingKey && menu.State.Cursor == idx
-                                ? "PRESS KEY..."
-                                : AppControlBindings.FormatKeyName(bindings.Get(action)));
+                                ? "PRESS INPUT..."
+                                : controlsMenu.FormatValue(idx));
                     }
 
-                    widgets.MountTextRow(stage, (56f, 138f), 200f, AppControlBindings.ActionCount, () => "RESET DEFAULTS");
+                    widgets.MountTextRow(stage, (56f, 136f), 200f, AppControlsMenuAdapter.RowCount, () => "RESET DEFAULTS");
+                    Node(stage, out var footerHint)
+                        .SizeRelativeV(Vec2.Zero)
+                        .OffsetF(() => (0f, 154f * widgets.StageScale().Y))
+                        .SizeF(() => (320f * widgets.StageScale().X, 24f * widgets.StageScale().Y))
+                        .OnDrawF(() =>
+                        {
+                            var sc = widgets.StageScale();
+                            var hint = controlsMenu.FormatFooterHint();
+                            var x1 = footerHint.PositionR.X + (320f - textures.MeasureTextWidth(hint)) * 0.5f * sc.X;
+                            textures.DrawBitmapText((x1, footerHint.PositionR.Y), hint, sc, new(0.85f, 0.85f, 0.85f, 1f));
+                            const string sub = "EDIT CONTROLS.TOML FOR ALL";
+                            var x2 = footerHint.PositionR.X + (320f - textures.MeasureTextWidth(sub)) * 0.5f * sc.X;
+                            textures.DrawBitmapText((x2, footerHint.PositionR.Y + 12f * sc.Y), sub, sc, new(0.65f, 0.65f, 0.65f, 1f));
+                        });
                     widgets.MountSkull(stage, () =>
                     {
                         var c = menu.State.Cursor;
-                        return (56f, c < AppControlBindings.ActionCount ? 23f + c * 11f - 1f : 137f);
+                        return (56f, c < AppControlsMenuAdapter.RowCount ? 22f + c * 10f - 1f : 135f);
                     });
                 }
                 else if (page is ClassicMenuKind.Load or ClassicMenuKind.Save)

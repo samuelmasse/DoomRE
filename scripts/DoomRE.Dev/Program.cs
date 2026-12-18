@@ -19,7 +19,7 @@ var perfOverlay = new PerfOverlaySetup(new()
     Theme = PerfOverlayTheme.Slate,
 });
 
-RootLoop.Run<RootLoadState>(new GlfwVulkanHost(), [new UiSetup(), perfOverlay, bridge], static root =>
+RootLoop.Run<RootLoadState>(new GlfwVulkanHost(), [new UiSetup(), new EngineShortcutsSetup(), perfOverlay, bridge], static root =>
 {
     root.Add(new RootFailSafeConfig { Enabled = false });
 });
