@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DoomRE.App.Frontend\DoomRE.App.Frontend.csproj" />
+        <ProjectReference Include="..\DoomRE.Level\DoomRE.Level.csproj" />
+    </ItemGroup>
+
+</Project>
