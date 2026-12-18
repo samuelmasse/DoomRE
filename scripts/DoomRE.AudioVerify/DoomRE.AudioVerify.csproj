@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\lib\DoomRE.Audio\DoomRE.Audio.csproj" />
+        <ProjectReference Include="..\..\src\DoomRE.App\DoomRE.App.csproj" />
+        <ProjectReference Include="..\..\src\DoomRE.App.Frontend\DoomRE.App.Frontend.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.Loop\AlvorKit.Engine.Loop.csproj" />
+    </ItemGroup>
+
+</Project>

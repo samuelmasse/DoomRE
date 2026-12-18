@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\DoomRE.Level\DoomRE.Level.csproj" />
+        <ProjectReference Include="..\..\src\DoomRE.Net\DoomRE.Net.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Injection.Graph\AlvorKit.Injection.Graph.csproj" />
+    </ItemGroup>
+
+</Project>
