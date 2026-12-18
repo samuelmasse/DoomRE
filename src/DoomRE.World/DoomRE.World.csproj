@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\DoomRE.App\DoomRE.App.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Data\DoomTables.bin" LogicalName="Data/DoomTables.bin" />
+        <EmbeddedResource Include="Data\DoomStates.tsv" LogicalName="Data/DoomStates.tsv" />
+        <EmbeddedResource Include="Data\DoomMobjInfo.tsv" LogicalName="Data/DoomMobjInfo.tsv" />
+        <EmbeddedResource Include="Data\DoomSprites.txt" LogicalName="Data/DoomSprites.txt" />
+        <EmbeddedResource Include="Data\DoomSfx.tsv" LogicalName="Data/DoomSfx.tsv" />
+        <EmbeddedResource Include="Data\DoomMusic.txt" LogicalName="Data/DoomMusic.txt" />
+    </ItemGroup>
+
+</Project>
