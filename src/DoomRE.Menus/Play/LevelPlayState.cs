@@ -4,6 +4,7 @@ namespace DoomRE;
 [Level]
 public class LevelPlayState(
     RootKeyboard keyboard,
+    RootInputActions inputActions,
     RootPerf perf,
     AppLaunchOptions options,
     AppUserSettings settings,
@@ -32,6 +33,7 @@ public class LevelPlayState(
 {
     private readonly DoomTicCmd[] ticCmds = new DoomTicCmd[WorldSession.MaxPlayers];
     private FixedStepClock clock = new(1.0 / WorldSession.TicRate, 0.25, 64);
+    private InputContextLease textEntryLease;
     private bool mouseCaptured;
 
     /// <inheritdoc />
@@ -46,7 +48,7 @@ public class LevelPlayState(
     /// <inheritdoc />
     public override void Unload()
     {
-        perf.SuppressHotkey = false;
+        textEntryLease.Dispose();
         doomMenuHost.Hide();
         simClock.ClearStepHandler(StepBridgeTick);
         levelInput.SetMouseCapture(false);
@@ -56,7 +58,12 @@ public class LevelPlayState(
     public override void Update(double delta)
     {
         audio.Update(delta);
-        perf.SuppressHotkey = chat.IsComposing || menu.State.InputMode != ClassicMenuInputMode.Normal;
+        var suppressHotkeys = chat.IsComposing || menu.State.InputMode != ClassicMenuInputMode.Normal;
+
+        if (suppressHotkeys && !textEntryLease.IsActive)
+            textEntryLease = inputActions.TextEntryContext.Acquire();
+        else if (!suppressHotkeys && textEntryLease.IsActive)
+            textEntryLease.Dispose();
 
         if (chat.IsComposing)
         {

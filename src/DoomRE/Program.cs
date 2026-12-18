@@ -3,8 +3,7 @@ RootLoop.Run<RootLoadState>(
     new UiSetup(),
     new PerfOverlaySetup(new()
     {
-        CycleKey = Keys.GraveAccent,
-        HotkeyLabel = "~",
+        CycleBindings = [InputBinding.Key(Keys.GraveAccent)],
         Corner = PerfOverlayCorner.TopRight,
         Theme = PerfOverlayTheme.Slate,
     }),
