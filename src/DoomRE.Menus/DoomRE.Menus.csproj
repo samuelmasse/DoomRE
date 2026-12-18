@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <Using Include="AlvorKit.UiSyntax">
+            <Static>true</Static>
+        </Using>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DoomRE.Level.Frontend\DoomRE.Level.Frontend.csproj" />
+        <ProjectReference Include="..\DoomRE.Net\DoomRE.Net.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.States\AlvorKit.Engine.States.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Engine.UI.Blend\AlvorKit.Engine.UI.Blend.csproj" />
+    </ItemGroup>
+
+</Project>
