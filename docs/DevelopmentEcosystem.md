@@ -8,16 +8,16 @@ This doc lays out a first-party authoring, build, and studio toolchain for DoomR
 
 In 1993, id Software did not edit binary `.wad` files by hand. They built DOOM on NeXTSTEP workstations with their own source-to-binary tools and treated `DOOM.WAD` as a build output. DoomRE already has the runtime reader (`lib/DoomRE.Wad`), 35 Hz simulation (`src/DoomRE.World`, `src/DoomRE.Level`), software BSP renderer (`src/DoomRE.Level.Frontend`), and DMX/OPL2 audio stack (`lib/DoomRE.Audio`). Adding the authoring and compiler side completes the loop.
 
-| 1993 id Software tool | Original role | DoomRE equivalent | Existing code reused |
-| :--- | :--- | :--- | :--- |
-| DoomEd (NeXTSTEP) | 2D sector/linedef/thing editor (`.DWD` source maps) | `DoomRE.Studio` level workspace (2D CAD + live 3D view) | `LevelBspRenderer`, `AppFrameBuffer`, `LevelAutomap`, `AlvorKit.UI.Blend` |
-| DoomBSP | Compiles map geometry into `NODES`/`SEGS`/`SSECTORS` | `BspCompiler` (`lib/DoomRE.Build`) | `WadMapData`, `Fixed16`, `DoomTables` |
-| Blockmap / RMB | Generates `BLOCKMAP` collision grid and `REJECT` LOS matrix | `BlockmapCompiler` + `RejectCompiler` | `WadBlockmap` |
-| `dcolors.c` | Generates 14 `PLAYPAL` tints and 34-band `COLORMAP` | `ColorTableCompiler` + palette workspace | `WadPaletteSet`, `WadColormap` |
-| Lumpy / Grabber | Quantizes art into `patch_t`, flats, sprites, `TEXTURE1`/`PNAMES` | `GraphicCompiler` + texture/sprite workspace | `WadPatch`, `WadTextureCatalog`, `WadSpriteCatalog`, `AlvorKit.FastNoise2.Graph` |
-| DMX / MIDI2MUS / GENMIDI | Compiles `.mid` to `.mus`, `.wav` to 8-bit DMX, OPL2 patch banks | `AudioCompiler` + OPL2 audio workbench | `Opl2Synth`, `Opl2VoiceBank`, `MusEventParser`, `DmxSoundDecoder`, `WadGenMidi` |
-| `wadlink` | Packs compiled lumps into a deterministic `IWAD` or `PWAD` | `WadLinker` + `DoomRE.BuildCli` | `WadArchive`, `WadEndoom`, `AlvorKit.Hashing` |
-| Manual DOS reboot | Copy WAD and restart the game to test | `AlvorBridge` hot-reload + Play From Camera | `AlvorKit.Bridge`, `DoomRE.Dev`, `DoomRE.DemoVerify` |
+| 1993 id Software tool    | Original role                                                     | DoomRE equivalent                                       | Existing code reused                                                             |
+| :----------------------- | :---------------------------------------------------------------- | :------------------------------------------------------ | :------------------------------------------------------------------------------- |
+| DoomEd (NeXTSTEP)        | 2D sector/linedef/thing editor (`.DWD` source maps)               | `DoomRE.Studio` level workspace (2D CAD + live 3D view) | `LevelBspRenderer`, `AppFrameBuffer`, `LevelAutomap`, `AlvorKit.UI.Blend`        |
+| DoomBSP                  | Compiles map geometry into `NODES`/`SEGS`/`SSECTORS`              | `BspCompiler` (`lib/DoomRE.Build`)                      | `WadMapData`, `Fixed16`, `DoomTables`                                            |
+| Blockmap / RMB           | Generates `BLOCKMAP` collision grid and `REJECT` LOS matrix       | `BlockmapCompiler` + `RejectCompiler`                   | `WadBlockmap`                                                                    |
+| `dcolors.c`              | Generates 14 `PLAYPAL` tints and 34-band `COLORMAP`               | `ColorTableCompiler` + palette workspace                | `WadPaletteSet`, `WadColormap`                                                   |
+| Lumpy / Grabber          | Quantizes art into `patch_t`, flats, sprites, `TEXTURE1`/`PNAMES` | `GraphicCompiler` + texture/sprite workspace            | `WadPatch`, `WadTextureCatalog`, `WadSpriteCatalog`, `AlvorKit.FastNoise2.Graph` |
+| DMX / MIDI2MUS / GENMIDI | Compiles `.mid` to `.mus`, `.wav` to 8-bit DMX, OPL2 patch banks  | `AudioCompiler` + OPL2 audio workbench                  | `Opl2Synth`, `Opl2VoiceBank`, `MusEventParser`, `DmxSoundDecoder`, `WadGenMidi`  |
+| `wadlink`                | Packs compiled lumps into a deterministic `IWAD` or `PWAD`        | `WadLinker` + `DoomRE.BuildCli`                         | `WadArchive`, `WadEndoom`, `AlvorKit.Hashing`                                    |
+| Manual DOS reboot        | Copy WAD and restart the game to test                             | `AlvorBridge` hot-reload + Play From Camera             | `AlvorKit.Bridge`, `DoomRE.Dev`, `DoomRE.DemoVerify`                             |
 
 ## 2. Architecture and package split
 
@@ -66,11 +66,11 @@ flowchart LR
 
 ### Proposed projects
 
-| Project | Role and dependencies | Purpose |
-| :--- | :--- | :--- |
-| `lib/DoomRE.Build` | Pure-C# encoders and compilers (`WadWriter`, `BspCompiler`, `BlockmapCompiler`, `RejectCompiler`, `ColorTableCompiler`, `GraphicCompiler`, `AudioCompiler`, `EndoomCompiler`, `WadDecompiler`). References `DoomRE.Wad`, `DoomRE.Audio`, `AlvorKit.Hashing`, `AlvorKit.Maths`, `AlvorKit.FastNoise2.Graph`, `Tomlyn`, `StbImageSharp`. | No UI, Vulkan, or windowing dependencies. Can be tested on its own and shared across CI, CLI, and Studio. |
-| `scripts/DoomRE.BuildCli` | Headless CLI (`build`, `watch`, `validate`, `decompile`, `bsp`, `new-project`). References `DoomRE.Build`, `DoomRE.World`, `DoomRE.Level`. | CI builds, terminal iteration, and turning an existing legal WAD into an editable source folder. |
-| `scripts/DoomRE.Studio` | 5-workspace desktop studio (`AlvorKit.UI.Blend`, `AlvorKit.Engine.Vulkan`, `RootFileDialogs`). References `DoomRE.Build`, `DoomRE.App.Frontend`, `DoomRE.Level.Frontend`, `AlvorKit.Engine.UI.Blend`, `AlvorKit.Engine.Loop`, and the `AlvorKit.Bridge` client. | Reuses `LevelBspRenderer`, `AppVulkanPresenter`, `Opl2Synth`, and `AlvorKit.Audio` so previews match in-game output. |
+| Project                   | Role and dependencies                                                                                                                                                                                                                                                                                                                  | Purpose                                                                                                              |
+| :------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- |
+| `lib/DoomRE.Build`        | Pure-C# encoders and compilers (`WadWriter`, `BspCompiler`, `BlockmapCompiler`, `RejectCompiler`, `ColorTableCompiler`, `GraphicCompiler`, `AudioCompiler`, `EndoomCompiler`, `WadDecompiler`). References `DoomRE.Wad`, `DoomRE.Audio`, `AlvorKit.Hashing`, `AlvorKit.Maths`, `AlvorKit.FastNoise2.Graph`, `Tomlyn`, `StbImageSharp`. | No UI, Vulkan, or windowing dependencies. Can be tested on its own and shared across CI, CLI, and Studio.            |
+| `scripts/DoomRE.BuildCli` | Headless CLI (`build`, `watch`, `validate`, `decompile`, `bsp`, `new-project`). References `DoomRE.Build`, `DoomRE.World`, `DoomRE.Level`.                                                                                                                                                                                             | CI builds, terminal iteration, and turning an existing legal WAD into an editable source folder.                     |
+| `scripts/DoomRE.Studio`   | 5-workspace desktop studio (`AlvorKit.UI.Blend`, `AlvorKit.Engine.Vulkan`, `RootFileDialogs`). References `DoomRE.Build`, `DoomRE.App.Frontend`, `DoomRE.Level.Frontend`, `AlvorKit.Engine.UI.Blend`, `AlvorKit.Engine.Loop`, and the `AlvorKit.Bridge` client.                                                                        | Reuses `LevelBspRenderer`, `AppVulkanPresenter`, `Opl2Synth`, and `AlvorKit.Audio` so previews match in-game output. |
 
 ## 3. Source project layout (`content/<project>/`)
 
@@ -198,14 +198,14 @@ sequenceDiagram
 
 ## 7. Roadmap
 
-| Milestone | Deliverable | Exit criteria |
-| :--- | :--- | :--- |
-| M1: Core WAD compiler and decompiler | `lib/DoomRE.Build` (`WadWriter`, `ColorTableCompiler`, `GraphicCompiler`, `AudioCompiler`, `EndoomCompiler`, `WadLinker`, `WadDecompiler`) + `scripts/DoomRE.BuildCli` | Decompile `freedoom1.wad`, rebuild from source, and pass the map sweep in `DoomRE.DemoVerify` with no missing lumps. |
-| M2: Spatial map compilers | `BspCompiler`, `BlockmapCompiler`, `RejectCompiler`, map text codec, and static validator | Compile multi-sector maps with doors, lifts, secrets, stairs, and skies in `< 50 ms`; output loads in DoomRE and vanilla-compatible ports. |
-| M3: Studio shell and asset workspaces | `scripts/DoomRE.Studio` (`AlvorKit.UI.Blend` shell, `RootFileDialogs`, texture compositor, sprite pivot editor, `FnGraph` flat generator, `PLAYPAL`/`COLORMAP`/`ENDOOM` editors) | Author a custom texture, sprite, palette, and `ENDOOM` screen in Studio and export a playable PWAD. |
-| M4: Level editor and live hot-reload | 2D CAD canvas, embedded `LevelBspRenderer` 3D view, undo/redo, tag links, live validator, and Play From Camera hot-reload into `DoomRE.Dev` | Build a playable level from scratch and hot-reload edits into a running `DoomRE.Dev` in `< 100 ms`. |
-| M5: Audio and OPL2 workbench | Live `GENMIDI` 2-op FM editor via `Opl2Synth`, `.mid` to `.mus` piano roll, DMX `.wav` processor | Edit an OPL2 instrument, convert a MIDI track, convert a WAV to DMX `DS*`, and hear it live in-game. |
-| M6: Campaign/QA dashboard and starter IWAD | Campaign editor, `DoomInfoCatalog` browser, `DEMO1..4` capture, headless QA sweep, and an original starter IWAD (`content/starter/`) | One command builds `content/starter/` from source into a self-contained playable IWAD with no external assets. |
+| Milestone                                  | Deliverable                                                                                                                                                                      | Exit criteria                                                                                                                              |
+| :----------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------- |
+| M1: Core WAD compiler and decompiler       | `lib/DoomRE.Build` (`WadWriter`, `ColorTableCompiler`, `GraphicCompiler`, `AudioCompiler`, `EndoomCompiler`, `WadLinker`, `WadDecompiler`) + `scripts/DoomRE.BuildCli`           | Decompile `freedoom1.wad`, rebuild from source, and pass the map sweep in `DoomRE.DemoVerify` with no missing lumps.                       |
+| M2: Spatial map compilers                  | `BspCompiler`, `BlockmapCompiler`, `RejectCompiler`, map text codec, and static validator                                                                                        | Compile multi-sector maps with doors, lifts, secrets, stairs, and skies in `< 50 ms`; output loads in DoomRE and vanilla-compatible ports. |
+| M3: Studio shell and asset workspaces      | `scripts/DoomRE.Studio` (`AlvorKit.UI.Blend` shell, `RootFileDialogs`, texture compositor, sprite pivot editor, `FnGraph` flat generator, `PLAYPAL`/`COLORMAP`/`ENDOOM` editors) | Author a custom texture, sprite, palette, and `ENDOOM` screen in Studio and export a playable PWAD.                                        |
+| M4: Level editor and live hot-reload       | 2D CAD canvas, embedded `LevelBspRenderer` 3D view, undo/redo, tag links, live validator, and Play From Camera hot-reload into `DoomRE.Dev`                                      | Build a playable level from scratch and hot-reload edits into a running `DoomRE.Dev` in `< 100 ms`.                                        |
+| M5: Audio and OPL2 workbench               | Live `GENMIDI` 2-op FM editor via `Opl2Synth`, `.mid` to `.mus` piano roll, DMX `.wav` processor                                                                                 | Edit an OPL2 instrument, convert a MIDI track, convert a WAV to DMX `DS*`, and hear it live in-game.                                       |
+| M6: Campaign/QA dashboard and starter IWAD | Campaign editor, `DoomInfoCatalog` browser, `DEMO1..4` capture, headless QA sweep, and an original starter IWAD (`content/starter/`)                                             | One command builds `content/starter/` from source into a self-contained playable IWAD with no external assets.                             |
 
 ## 8. Open questions
 
