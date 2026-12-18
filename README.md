@@ -1,0 +1,210 @@
+<p align="center">
+  <img src="res/Icon.png" alt="DoomRE" width="128" />
+</p>
+
+<h1 align="center">DoomRE</h1>
+
+DoomRE is a C# / .NET 11 reimplementation of vanilla DOOM v1.9 built on [AlvorKit](https://github.com/samuelmasse/AlvorKit).
+
+It runs The Ultimate DOOM, DOOM II, Final DOOM (TNT Evilution and The Plutonia Experiment), Freedoom, and custom `-file` PWADs with bit-exact vanilla v1.9 demo sync across all 132 official maps. Sync is verified against all 13 built-in IWAD demos and 6 full-game DSDA TAS runs (94 maps, 90,034 tics).
+
+This repository contains no DOOM game assets. Supply your own legally owned IWADs (`DOOM.WAD`, `DOOM2.WAD`, `PLUTONIA.WAD`, `TNT.WAD`) or [Freedoom](https://freedoom.github.io/).
+
+## Engine and features
+
+### Simulation
+
+The simulation runs headless at 35 Hz using 16.16 fixed-point math, 32-bit binary angle tables, vanilla `P_Random`/`M_Random`, and AlvorKit's typed ECS (`LevelEntArena`). It implements all 9 weapons (including BFG tracers), all DOOM 1 and DOOM II monsters and bosses, linedef specials 1 to 141, sector specials 1 to 17, Nightmare respawns, MAP30 telefragging, 64-bit-safe saves (`doomsav0..5.dsg`), and `.lmp` demo playback and recording (`-record`).
+
+### Classic and modern Vulkan renderers
+
+Both renderers stay loaded at the same time so pressing `F5` (or changing Renderer in Options) switches between them on the spot without reloading.
+
+- Classic renders the limit-removed 320x200 8-bit software BSP framebuffer through `DoomPresent.slang` with WAD-patch menus, classic status bar, and pixel automap.
+- Modern renders directly in Vulkan 1.3 at native window resolution, Hor+ widescreen, and uncapped interpolated framerate. It keeps the same WAD textures, `PLAYPAL`/`COLORMAP` lighting, fake contrast, Spectre fuzz, GPU screen-melt wipes, vector automap, and custom DOOM-styled `AlvorKit.UI` menus.
+- If a Steam `DOOM + DOOM II` installation is present, Modern mode also picks up `extras.wad` automatically for Andrew Hulshult's IDKFA / Ogg music, widescreen title/intermission/status bar art, and `DSSECRET`. Loaded PWADs still take priority over remaster art, and the music mode can be switched live in Sound Volume.
+
+### Audio
+
+`DoomRE.Audio` is a standalone C# library with a DMX PCM decoder (using native lump sample rates), a `MUS` and SMF MIDI parser, and an 18-voice 49.7 kHz `GENMIDI` OPL2 FM synthesizer. In-game audio feeds a 16-channel spatial mixer over `AlvorKit.Audio`, alongside Ogg Vorbis streaming when remaster music is active.
+
+### Frontend and multiplayer
+
+The frontend covers the classic attract loop, DOOM 1 animated `WIA*` intermission maps, Cast Call, inline save-slot naming, runtime IWAD switching, live keybind remapping, persisted window layout, and the 80x25 CP437/ANSI `ENDOOM` screen on exit.
+
+Multiplayer (`DoomRE.Protocol` and `DoomRE.Net`) supports 2 to 4 players over star-topology host-relayed UDP lockstep with `BACKUPTICS = 12`, retransmit recovery, `-extratic`, per-tic consistency checks, Co-op, Deathmatch 1.0 and 2.0 (`-altdeath`), in-place player respawning, `F12` Co-op spy view, `T` chat, and Co-op / Deathmatch intermission scoreboards.
+
+## WAD files and user data
+
+On first run, DoomRE creates `Documents/My Games/DoomRE/`:
+
+```text
+Documents/My Games/DoomRE/
+├── wads/        drop DOOM.WAD, DOOM2.WAD, FREEDOOM1.WAD, PWADs here
+├── saves/       doomsav0.dsg .. doomsav5.dsg
+├── doomre.cfg   settings and keybinds
+└── window.toml  persisted release window mode, monitor, VSync, and FPS caps
+```
+
+IWAD lookup checks three places in order:
+
+1. Command line (`-iwad <name-or-path>`).
+2. `Documents/My Games/DoomRE/wads/` (and `Documents/My Games/DoomRE/`).
+3. Steam libraries via `libraryfolders.vdf` on Windows, Linux, and macOS (preferring classic `base/` v1.9 WADs over `rerelease/`).
+
+If no IWAD is found, DoomRE opens a setup screen with links to your `wads` folder, Steam, and Freedoom, and launches automatically as soon as a `.wad` file is dropped in. When more than one IWAD (or PWAD mod) is available and `-iwad` is not passed, a startup picker lets you choose the game and optional mods. You can come back to the picker anytime with `F7` or Options -> Switch Game.
+
+## Set up and build
+
+Install the .NET 11 SDK and a Vulkan 1.3 driver. Clone `DoomRE` and [AlvorKit](https://github.com/samuelmasse/AlvorKit) side by side so the `../AlvorKit` reference in [Directory.Build.props](Directory.Build.props) resolves:
+
+```text
+AlvorZone/
+├── AlvorKit/
+└── DoomRE/
+```
+
+`DoomRE.slnx` is gitignored and generated from the project graph:
+
+```powershell
+# Generate DoomRE.slnx
+dotnet run --project ../AlvorKit/scripts/AlvorKit.Script.Solution -- --repo-root .
+
+# Build in Release
+dotnet build DoomRE.slnx -c Release
+
+# Run the release client
+dotnet run --project src/DoomRE -c Release
+
+# Run the AlvorBridge dev client
+dotnet run --project scripts/DoomRE.Dev -c Release
+
+# Run the interactive TAS watcher
+dotnet run --project scripts/DoomRE.TasWatch -c Release
+
+# Package self-contained single-file builds into dist/<rid>/
+dotnet run --project scripts/DoomRE.Package -c Release
+```
+
+## Command-line options
+
+| Flag                                    | Description                                                                                  |
+| :-------------------------------------- | :------------------------------------------------------------------------------------------- |
+| `-iwad <name-or-path>`                  | Select an IWAD (`DOOM.WAD`, `DOOM2.WAD`, `PLUTONIA.WAD`, `TNT.WAD`, `FREEDOOM1.WAD`, etc.).  |
+| `-file <pwad1> [pwad2 ...]`             | Load one or more PWADs on top of the active IWAD.                                            |
+| `-warp <ep> <map>` or `-warp <map>`     | Warp directly to a map (`-warp 1 1` for E1M1, `-warp 1` for MAP01).                          |
+| `-skill <1..5>`                         | Difficulty level (1 = I'm Too Young to Die .. 5 = Nightmare!).                               |
+| `-nomonsters`, `-fast`, `-respawn`      | Classic gameplay modifiers.                                                                  |
+| `-deathmatch`, `-altdeath`              | Deathmatch 1.0 or Deathmatch 2.0 (30-second item respawns).                                  |
+| `-playdemo <lump-or-file>`              | Play an IWAD demo lump (`DEMO1`) or external `.lmp` file at 35 Hz.                           |
+| `-timedemo <lump-or-file>`              | Uncapped demo playback; logs final state and exits when done.                                |
+| `-demospeed <1..64>`                    | Tics stepped per rendered frame during `-timedemo`.                                          |
+| `-record <name>`                        | Record gameplay (including intermissions and finales) to `<name>.lmp` (`Q` stops and saves). |
+| `-host <2..4> [-port 5029] [-extratic]` | Host a 2 to 4 player UDP lockstep game as Player 1.                                          |
+| `-join <ip[:port]> [-extratic]`         | Join a hosted UDP lockstep game as Player 2 to 4.                                            |
+| `-endoom`                               | Print the 80x25 ANSI `ENDOOM` banner even when stdout is redirected.                         |
+
+### Local or LAN multiplayer example
+
+```powershell
+# Terminal 1: Host (Player 1) on E1M1 Co-op
+dotnet run --project src/DoomRE -c Release -- -iwad DOOM.WAD -host 2 -warp 1 1 -skill 3 -port 5029 -extratic
+
+# Terminal 2: Client (Player 2)
+dotnet run --project src/DoomRE -c Release -- -iwad DOOM.WAD -join 127.0.0.1 -port 5029 -extratic
+```
+
+Pass `-deathmatch` or `-altdeath` on the host for Deathmatch. Press `T` in-game to chat and `F12` in Co-op to cycle spy view.
+
+## Controls
+
+Settings and bindings are saved in `Documents/My Games/DoomRE/doomre.cfg` and can be rebound in-game under Options -> Controls.
+
+| Action                                                     | Default binding                                 |
+| :--------------------------------------------------------- | :---------------------------------------------- |
+| Move / Strafe                                              | `W` `S` / `A` `D` (or `Up` / `Down`)            |
+| Turn / Mouse look                                          | `Left` `Right` / Mouse X                        |
+| Strafe-on                                                  | `Left Alt` / `Right Alt` / Right Mouse          |
+| Fire / Use                                                 | `Left Ctrl` / Left Mouse, `E` / `Space`         |
+| Weapons                                                    | `1` to `7` or Mouse Wheel                       |
+| Run                                                        | `Shift` (or Always Run in Options)              |
+| Automap / Viewport size                                    | `Tab` / `-` `=`                                 |
+| Quick save / Quick load / Chat / Spy / Switch renderer     | `F6` / `F9` / `T` / `F12` / `F5`                |
+| Performance overlay (`Off` -> `Micro` -> `Compact`)        | `` ` `` (backtick)                              |
+| Help / Save / Load / Sound / Switch game / Messages / Quit | `F1` / `F2` / `F3` / `F4` / `F7` / `F8` / `F10` |
+| Borderless fullscreen / Toggle VSync (`Off` / `On`)        | `F11` / `F12`                                   |
+
+## Architecture and project layout
+
+DoomRE uses AlvorKit's `App -> World -> Level` scope hierarchy (`AppScope`, `WorldScope`, `LevelScope`), keeping deterministic simulation separate from Vulkan, audio, and windowing frontends.
+
+```mermaid
+flowchart TD
+    Root["RootScope (AlvorKit Engine Loop)"] --> App["AppScope (DoomRE.App + DoomRE.App.Frontend)"]
+    App --> World["WorldScope (DoomRE.World + DoomRE.Menus)"]
+    World --> Level["LevelScope (DoomRE.Level + DoomRE.Level.Frontend)"]
+
+    App -.-> Wad["lib/DoomRE.Wad (WAD/PWAD, Maps, Sprites, Demos, ENDOOM)"]
+    App -.-> Audio["lib/DoomRE.Audio (DMX, MUS/MIDI, OPL2 FM Synth)"]
+    World -.-> Net["DoomRE.Net + DoomRE.Protocol (4-Player UDP Lockstep)"]
+```
+
+| Path                                                                         | Purpose                                                                                                                                                                                                                          |
+| :--------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [lib/DoomRE.Wad](lib/DoomRE.Wad)                                             | Pure-C# WAD/PWAD archive reader, `PLAYPAL`/`COLORMAP`, patches, textures, flats, sprites, `GENMIDI`, `.lmp` demos, map lumps, and `ENDOOM`.                                                                                      |
+| [lib/DoomRE.Audio](lib/DoomRE.Audio)                                         | Pure-C# DMX decoder, `MUS`/MIDI parser, WAV codec, and 18-voice OPL2 FM synth.                                                                                                                                                   |
+| [src/DoomRE.App](src/DoomRE.App)                                             | User folders, IWAD/PWAD discovery (CLI, My Games, Steam), launch flags, game identity, save paths, and app scope.                                                                                                                |
+| [src/DoomRE.App.Frontend](src/DoomRE.App.Frontend)                           | Vulkan 1.3 indexed presenter, modern 3D/2D/fuzz/wipe Slang shaders and GPU asset packer, `AppAudio` mixer + Ogg streaming, Steam remaster asset loader, WAD graphic caches, and persisted settings.                              |
+| [src/DoomRE.World](src/DoomRE.World)                                         | Fixed-point math, vanilla tables, actor and state catalogs, `DoomTicCmd`, demo runner, intermission and finale state machines.                                                                                                   |
+| [src/DoomRE.Level](src/DoomRE.Level)                                         | AlvorKit ECS (`LevelEntArena`), 35 Hz simulation, BSP collision, combat, monster and boss AI, sector/linedef specials, and `LevelSaveCodec`.                                                                                     |
+| [src/DoomRE.Level.Frontend](src/DoomRE.Level.Frontend)                       | Classic software BSP renderer and modern Vulkan 3D renderer, interpolation, classic and modern HUD/automap, cheats, input, and spatial audio driver.                                                                             |
+| [src/DoomRE.Protocol](src/DoomRE.Protocol), [src/DoomRE.Net](src/DoomRE.Net) | Binary UDP wire codec (`AdditiveChecksum64`) and 2 to 4 player star-topology lockstep and chat transport.                                                                                                                        |
+| [src/DoomRE.Menus](src/DoomRE.Menus)                                         | Game states (`MissingWadState`, `GamePickerState`, `DemoScreenState`, `LevelPlayState`, `IntermissionState`, `FinaleState`, `NetLobbyState`), classic WAD-patch menus, custom DOOM `AlvorKit.UI` menus, and `AppWorldLifecycle`. |
+| [src/DoomRE](src/DoomRE)                                                     | Console-free release executable (`WinExe`).                                                                                                                                                                                      |
+| [scripts/DoomRE.Dev](scripts/DoomRE.Dev)                                     | Dev executable with `AlvorBridge` inspection, spatial view, perf telemetry, clock controls, and actions.                                                                                                                         |
+| [scripts/DoomRE.TasWatch](scripts/DoomRE.TasWatch)                           | Interactive UI launcher for watching full-game DSDA TAS runs with live `1x` to `64x` speed control.                                                                                                                              |
+| [scripts/DoomRE.Package](scripts/DoomRE.Package)                             | Builds standalone self-contained single-file binaries under `dist/<rid>/` (`win-x64`, `linux-x64`, `osx-arm64`).                                                                                                                 |
+| [scripts/DoomRE.DemoVerify](scripts/DoomRE.DemoVerify)                       | Headless and live-Vulkan regression suite: map sweep, built-in demos, save/load determinism, and 6 full-game DSDA TAS runs.                                                                                                      |
+| [scripts/DoomRE.NetVerify](scripts/DoomRE.NetVerify)                         | 2-player UDP loopback multiplayer tests (Co-op E1M1 and Deathmatch 2.0 MAP01 lockstep, chat, respawn).                                                                                                                           |
+| [scripts/DoomRE.AudioVerify](scripts/DoomRE.AudioVerify)                     | Offline DMX decoding, OPL2 440 Hz pitch/loop tests, remaster Ogg/SFX checks, and 44.1 kHz `AudioMixer` verification.                                                                                                             |
+
+## Verification
+
+Run the verification suites against your installed IWADs:
+
+```powershell
+# Map sweep, built-in IWAD demos, and save/load determinism
+dotnet run --project scripts/DoomRE.DemoVerify -c Release
+
+# 2-player UDP loopback Co-op and Deathmatch 2.0 tests
+dotnet run --project scripts/DoomRE.NetVerify -c Release
+
+# DMX, OPL2, remaster Ogg/SFX, and AudioMixer checks
+dotnet run --project scripts/DoomRE.AudioVerify -c Release
+```
+
+`DoomRE.DemoVerify` can also fetch and verify 6 full-campaign vanilla v1.9 DSDA TAS demos (cached in gitignored `out/tas/`):
+
+| Campaign                  | Demo           | Maps cleared |   Tics | Vanilla v1.9 sync |
+| :------------------------ | :------------- | -----------: | -----: | :---------------- |
+| Ultimate DOOM Episode 1   | `ep1x308.lmp`  |            8 |  9,272 | Bit-exact         |
+| Ultimate DOOM Episode 2   | `ep2x228.lmp`  |            8 |  7,721 | Bit-exact         |
+| Ultimate DOOM Episode 3   | `e3dq-255.lmp` |            8 |  9,605 | Bit-exact         |
+| Ultimate DOOM Episode 4   | `e4dq-215.lmp` |            8 |  8,276 | Bit-exact         |
+| DOOM II 30-Map Speed      | `30uvx942.lmp` |           30 | 22,819 | Bit-exact         |
+| DOOM II 32-Map All-Levels | `30uv1402.lmp` |           32 | 32,341 | Bit-exact         |
+
+```powershell
+# Download all 6 DSDA TAS files into out/tas/ and verify headless sync
+dotnet run --project scripts/DoomRE.DemoVerify -c Release -- --e2e --fetch
+
+# Run the same TAS suite through the offscreen Vulkan client (DoomRE.Dev -timedemo)
+dotnet run --project scripts/DoomRE.DemoVerify -c Release -- --e2e --client
+
+# Verify any external vanilla v1.9 .lmp file
+dotnet run --project scripts/DoomRE.DemoVerify -c Release -- --tas DOOM2.WAD path/to/demo.lmp 30
+```
+
+## Legal
+
+DOOM, DOOM II, Final DOOM, and their game assets are trademarks and copyrights of id Software LLC / ZeniMax Media Inc. DoomRE is an independent engine reimplementation built on AlvorKit and includes no copyrighted game data.

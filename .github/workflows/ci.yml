@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions: read-all
+
+jobs:
+  ci:
+    name: Build and lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: DoomRE
+      - uses: actions/checkout@v7
+        with:
+          repository: samuelmasse/AlvorKit
+          path: AlvorKit
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "11.0.x"
+          dotnet-quality: ga
+      - name: Generate AlvorKit sources
+        working-directory: AlvorKit
+        run: |
+          dotnet run --project scripts/AlvorKit.Script.MathsGen -- --setup-local
+          dotnet run --project scripts/AlvorKit.Script.Bindgen -- all --strict --setup-local
+      - name: Generate repository solution
+        working-directory: AlvorKit
+        run: dotnet run --project scripts/AlvorKit.Script.Solution -- --repo-root ../DoomRE
+      - name: Build
+        working-directory: DoomRE
+        run: |
+          dotnet restore DoomRE.slnx
+          dotnet build DoomRE.slnx --no-restore
+      - name: Lint
+        working-directory: AlvorKit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: dotnet run --project scripts/AlvorKit.Script.Lint -- --repo-root ../DoomRE

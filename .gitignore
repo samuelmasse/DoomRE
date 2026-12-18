@@ -1,0 +1,28 @@
+.vs/
+.vscode/
+bin/
+dist/
+obj/
+out/
+tmp/
+
+# Keep copyrighted DOOM WADs, demos, saves, and local config out of version control.
+*.wad
+*.WAD
+!lib/DoomRE.Wad/
+*.iwad
+*.pk3
+*.lmp
+*.dsg
+*.sav
+*.cfg
+
+# Generated repository solution and local editor workspaces.
+/*.slnx
+/*.code-workspace
+
+# OS and IDE local metadata.
+.DS_Store
+Thumbs.db
+*.user
+*.suo
