@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="..\DoomRE.World\DoomRE.World.csproj" />
+        <ProjectReference Include="$(AlvorKitRoot)src\AlvorKit.Hashing\AlvorKit.Hashing.csproj" />
+    </ItemGroup>
+
+</Project>

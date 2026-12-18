@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <Using Include="System.Net" />
+        <Using Include="System.Net.Sockets" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\DoomRE.Protocol\DoomRE.Protocol.csproj" />
+        <ProjectReference Include="..\DoomRE.App\DoomRE.App.csproj" />
+    </ItemGroup>
+
+</Project>
