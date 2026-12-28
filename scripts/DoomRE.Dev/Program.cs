@@ -12,14 +12,26 @@ var bridge = new BridgeSetup("DoomRE")
         host.AddPerfProvider(new DoomREBridgePerfProvider(lookup));
     });
 
-var perfOverlay = new PerfOverlaySetup(new()
-{
-    CycleBindings = [InputBinding.Key(Keys.GraveAccent)],
-    Corner = PerfOverlayCorner.TopRight,
-    Theme = PerfOverlayTheme.Slate,
-});
-
-RootLoop.Run<RootLoadState>(new GlfwVulkanHost(), [new UiSetup(), new EngineShortcutsSetup(), perfOverlay, bridge], static root =>
-{
-    root.Add(new RootFailSafeConfig { Enabled = false });
-});
+return GameLauncher.RunDev<RootLoadState>(
+    new()
+    {
+        GameName = DoomLaunchRegistration.GameName,
+        EnvPrefix = DoomLaunchRegistration.EnvPrefix,
+        Description = DoomLaunchRegistration.Description,
+        CreateGraphicsHost = static () => new GlfwVulkanHost(),
+        ConfigureConfig = DoomLaunchRegistration.Configure,
+        CreateSharedSetups = static (_, _) =>
+        [
+            new UiSetup(),
+            new EngineShortcutsSetup(),
+            new PerfOverlaySetup(new()
+            {
+                CycleBindings = [InputBinding.Key(Keys.GraveAccent)],
+                Corner = PerfOverlayCorner.TopRight,
+                Theme = PerfOverlayTheme.Slate,
+            }),
+        ],
+        ConfigureRoot = static root => root.Add(new RootFailSafeConfig { Enabled = false }),
+    },
+    args,
+    bridge);

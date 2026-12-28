@@ -8,7 +8,7 @@ public class GamePickerState(
     RootPerf perf,
     RootUi ui,
     RootBlendUi blend,
-    AppUserPaths userPaths,
+    GameUserPaths userPaths,
     AppControls controls,
     AppWadContent wadContent,
     AppInstallation installation,
@@ -216,7 +216,7 @@ public class GamePickerState(
             rows,
             mods,
             modsLocation,
-            userPaths.WadsDirectory,
+            userPaths.GameDataDirectory,
             FilterThreshold,
             () => state.Filter,
             SetFilter,
@@ -227,7 +227,7 @@ public class GamePickerState(
             wad => state.PendingLaunch = wad,
             wad => IsPwadEnabled(wad.FullPath),
             TogglePwad,
-            OpenWadsFolder,
+            OpenGameDataFolder,
             OpenSettings,
             CancelOrQuit,
             canReturn ? "Back" : "Quit");
@@ -324,10 +324,11 @@ public class GamePickerState(
         else screen.Close();
     }
 
-    private void OpenWadsFolder()
+    private void OpenGameDataFolder()
     {
-        userPaths.EnsureDirectories();
-        AppGamePickerCatalog.OpenDirectory(userPaths.WadsDirectory);
+        userPaths.EnsureCreated();
+        Directory.CreateDirectory(userPaths.GameDataDirectory);
+        AppGamePickerCatalog.OpenDirectory(userPaths.GameDataDirectory);
     }
 
     private void DestroyPanel()

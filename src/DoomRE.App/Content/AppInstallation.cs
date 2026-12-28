@@ -1,9 +1,27 @@
 namespace DoomRE;
 
-/// <summary>Discovers DOOM IWADs across CLI arguments, <c>Documents/My Games/DoomRE</c>, and Steam libraries.</summary>
+/// <summary>Discovers DOOM IWADs across configured game data, <c>Documents/My Games/DoomRE/GameData</c>, and Steam libraries.</summary>
 [App]
-public class AppInstallation(AppUserPaths userPaths)
+public class AppInstallation(GameUserPaths userPaths, RootGameDataConfig gameData)
 {
+    /// <summary>Steam AppID for DOOM + DOOM II (formerly The Ultimate DOOM).</summary>
+    public const int UltimateDoomSteamAppId = 2280;
+
+    /// <summary>Steam <c>steamapps/common</c> folder name for DOOM + DOOM II.</summary>
+    public const string UltimateDoomSteamFolderName = "Ultimate Doom";
+
+    /// <summary>Steam AppID for classic DOOM II.</summary>
+    public const int Doom2SteamAppId = 2300;
+
+    /// <summary>Steam <c>steamapps/common</c> folder name for classic DOOM II.</summary>
+    public const string Doom2SteamFolderName = "Doom 2";
+
+    /// <summary>Steam AppID for Final DOOM.</summary>
+    public const int FinalDoomSteamAppId = 2290;
+
+    /// <summary>Steam <c>steamapps/common</c> folder name for Final DOOM.</summary>
+    public const string FinalDoomSteamFolderName = "Final Doom";
+
     private static readonly string[] KnownIwadNames =
     [
         "DOOM.WAD",
@@ -16,7 +34,18 @@ public class AppInstallation(AppUserPaths userPaths)
         "FREEDOOM2.WAD",
     ];
 
-    /// <summary>Discovers all installed IWADs in priority order across My Games and Steam.</summary>
+    /// <summary>Creates an installation resolver from environment (<c>DOOMRE_GAME_DATA</c>), <c>My Games/DoomRE/GameData</c>, and Steam.</summary>
+    public static AppInstallation CreateDefault()
+    {
+        var loaded = new ConfigBuilder()
+            .WithEnvPrefix("DOOMRE")
+            .Add<RootGameDataConfig>()
+            .Build([]);
+        var config = loaded.ErrorMessage == null ? loaded.Get<RootGameDataConfig>() : new RootGameDataConfig();
+        return new(new GameUserPaths("DoomRE"), config);
+    }
+
+    /// <summary>Discovers all installed IWADs in priority order across configured game data, My Games, and Steam.</summary>
     public List<AppDiscoveredWad> DiscoverIwads()
     {
         var results = new List<AppDiscoveredWad>();
@@ -32,14 +61,14 @@ public class AppInstallation(AppUserPaths userPaths)
                     results.Add(new(name, path, group));
             }
 
-            if (group == "My Games")
+            if (group is "GameData" or "UserData")
                 AddCustomIwads(wadFiles, group, seenPaths, results);
         }
 
         return results;
     }
 
-    /// <summary>Discovers deduplicated classic DOOM IWADs across My Games and Steam Classic.</summary>
+    /// <summary>Discovers deduplicated classic DOOM IWADs across configured game data, My Games, and Steam Classic.</summary>
     public List<AppDiscoveredWad> DiscoverClassicIwads()
     {
         var results = new List<AppDiscoveredWad>();
@@ -47,7 +76,7 @@ public class AppInstallation(AppUserPaths userPaths)
 
         foreach (var wad in DiscoverIwads())
         {
-            if (string.Equals(wad.SourceGroup, "Steam Rerelease", StringComparison.OrdinalIgnoreCase))
+            if (wad.SourceGroup.EndsWith("Rerelease", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             if (seenNames.Add(wad.FileName))
@@ -57,7 +86,7 @@ public class AppInstallation(AppUserPaths userPaths)
         return results;
     }
 
-    /// <summary>Discovers deduplicated IWADs for the startup picker (My Games &gt; Steam Classic &gt; Steam Rerelease).</summary>
+    /// <summary>Discovers deduplicated IWADs for the startup picker (GameData &gt; My Games &gt; Steam Classic &gt; Steam Rerelease).</summary>
     public List<AppDiscoveredWad> DiscoverLaunchableIwads()
     {
         var results = new List<AppDiscoveredWad>();
@@ -72,25 +101,16 @@ public class AppInstallation(AppUserPaths userPaths)
         return results;
     }
 
-    /// <summary>Discovers PWAD mod files (<c>PWAD</c> header) placed in <c>Documents/My Games/DoomRE/Wads</c>.</summary>
+    /// <summary>Discovers PWAD mod files (<c>PWAD</c> header) in configured game data or <c>Documents/My Games/DoomRE/GameData</c>.</summary>
     public List<AppDiscoveredWad> DiscoverPwads()
     {
         var results = new List<AppDiscoveredWad>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        if (!Directory.Exists(userPaths.WadsDirectory))
-            return results;
+        if (!string.IsNullOrWhiteSpace(gameData.GameData))
+            CollectPwads(Path.GetFullPath(gameData.GameData), "GameData", seen, results);
 
-        foreach (var file in Directory.EnumerateFiles(userPaths.WadsDirectory).OrderBy(static f => f, StringComparer.OrdinalIgnoreCase))
-        {
-            if (!file.EndsWith(".wad", StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            var fullPath = Path.GetFullPath(file);
-
-            if (HasWadMagic(fullPath, "PWAD"u8))
-                results.Add(new(Path.GetFileName(file), fullPath, "My Games"));
-        }
-
+        CollectPwads(userPaths.GameDataDirectory, "UserData", seen, results);
         return results;
     }
 
@@ -121,7 +141,7 @@ public class AppInstallation(AppUserPaths userPaths)
         return iwadCount > 1 || (iwadCount == 1 && DiscoverPwads().Count > 0);
     }
 
-    /// <summary>Resolves the active IWAD path from <paramref name="options"/>, My Games, or Steam.</summary>
+    /// <summary>Resolves the active IWAD path from <paramref name="options"/>, configured game data, My Games, or Steam.</summary>
     public bool TryResolveIwad(AppLaunchOptions options, out string iwadPath, out string error)
     {
         if (!string.IsNullOrWhiteSpace(options.IwadPath))
@@ -137,9 +157,13 @@ public class AppInstallation(AppUserPaths userPaths)
         }
 
         iwadPath = string.Empty;
-        error = $"No DOOM IWAD found. Install DOOM + DOOM II on Steam, drop a .wad into '{userPaths.WadsDirectory}', or pass -iwad <path>.";
+        error = $"No DOOM IWAD found. Install DOOM + DOOM II on Steam, copy .wad files into "
+            + $"'{userPaths.GameDataDirectory}', pass --game-data / --iwad, or set 'DOOMRE_GAME_DATA'.";
         return false;
     }
+
+    /// <summary>Returns ordered WAD search directories and source group tags across configured game data, My Games, and Steam.</summary>
+    public List<(string Dir, string Group)> GetSearchDirectories() => EnumerateSearchDirectories();
 
     private bool TryResolveExplicitIwad(string requested, out string iwadPath, out string error)
     {
@@ -170,117 +194,75 @@ public class AppInstallation(AppUserPaths userPaths)
         return false;
     }
 
-    /// <summary>Returns ordered WAD search directories and source group tags across My Games and Steam.</summary>
-    public List<(string Dir, string Group)> GetSearchDirectories() => EnumerateSearchDirectories();
-
     private List<(string Dir, string Group)> EnumerateSearchDirectories()
     {
         var dirs = new List<(string, string)>();
-        AddIfExists(userPaths.WadsDirectory, "My Games", dirs);
-        AddIfExists(userPaths.RootDirectory, "My Games", dirs);
-        AddSteamDirectories(dirs);
+        var seen = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        AddConfiguredDirectories(dirs, seen);
+        AddIfExists(userPaths.GameDataDirectory, "UserData", dirs, seen);
+        AddSteamDirectories(dirs, seen);
         return dirs;
     }
 
-    private static void AddSteamDirectories(List<(string, string)> dirs)
+    private void AddConfiguredDirectories(List<(string, string)> dirs, HashSet<string> seen)
     {
-        var libraries = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-        foreach (var steamRoot in CollectSteamRoots())
-            AddSteamLibraryPaths(steamRoot, libraries);
-
-        foreach (var library in libraries)
-            AddSteamGameDirs(Path.Combine(library, "steamapps", "common"), dirs);
-    }
-
-    private static List<string> CollectSteamRoots()
-    {
-        var roots = new List<string>();
-
-        if (OperatingSystem.IsWindows())
-        {
-            var reg = Microsoft.Win32.Registry.GetValue(
-                @"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string;
-
-            if (!string.IsNullOrWhiteSpace(reg) && Directory.Exists(reg))
-                roots.Add(reg);
-
-            var fallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
-
-            if (Directory.Exists(fallback))
-                roots.Add(fallback);
-
-            return roots;
-        }
-
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-
-        if (OperatingSystem.IsMacOS())
-        {
-            var macSteam = Path.Combine(home, "Library", "Application Support", "Steam");
-
-            if (Directory.Exists(macSteam))
-                roots.Add(macSteam);
-
-            return roots;
-        }
-
-        ReadOnlySpan<string> linuxPaths =
-        [
-            Path.Combine(home, ".local", "share", "Steam"),
-            Path.Combine(home, ".steam", "steam"),
-            Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
-        ];
-
-        foreach (var path in linuxPaths)
-        {
-            if (Directory.Exists(path))
-                roots.Add(path);
-        }
-
-        return roots;
-    }
-
-    private static void AddSteamLibraryPaths(string steamRoot, HashSet<string> libraries)
-    {
-        libraries.Add(Path.GetFullPath(steamRoot));
-        var vdf = Path.Combine(steamRoot, "steamapps", "libraryfolders.vdf");
-
-        if (!File.Exists(vdf))
+        if (string.IsNullOrWhiteSpace(gameData.GameData))
             return;
 
-        foreach (var line in File.ReadLines(vdf))
-        {
-            var field = line.Trim();
+        var root = Path.GetFullPath(gameData.GameData);
 
-            if (!field.StartsWith("\"path\"", StringComparison.Ordinal))
-                continue;
-
-            var value = field[6..].Trim();
-
-            if (value.Length < 2 || value[0] != '"' || value[^1] != '"')
-                continue;
-
-            var library = value[1..^1].Replace(@"\\", @"\");
-
-            if (Directory.Exists(library))
-                libraries.Add(Path.GetFullPath(library));
-        }
-    }
-
-    private static void AddSteamGameDirs(string common, List<(string, string)> dirs)
-    {
-        if (!Directory.Exists(common))
+        if (!Directory.Exists(root))
             return;
 
-        var ultimate = Path.Combine(common, "Ultimate Doom");
-        AddIfExists(Path.Combine(ultimate, "base"), "Steam Classic", dirs);
-        AddIfExists(Path.Combine(ultimate, "base", "doom2"), "Steam Classic", dirs);
-        AddIfExists(Path.Combine(ultimate, "base", "plutonia"), "Steam Classic", dirs);
-        AddIfExists(Path.Combine(ultimate, "base", "tnt"), "Steam Classic", dirs);
-        AddIfExists(Path.Combine(common, "Doom 2", "base"), "Steam Classic", dirs);
-        AddIfExists(Path.Combine(common, "Final Doom", "base"), "Steam Classic", dirs);
-        AddIfExists(Path.Combine(ultimate, "rerelease"), "Steam Rerelease", dirs);
+        AddIfExists(root, "GameData", dirs, seen);
+        AddIfExists(Path.Combine(root, "base"), "GameData", dirs, seen);
+        AddIfExists(Path.Combine(root, "base", "doom2"), "GameData", dirs, seen);
+        AddIfExists(Path.Combine(root, "base", "plutonia"), "GameData", dirs, seen);
+        AddIfExists(Path.Combine(root, "base", "tnt"), "GameData", dirs, seen);
+        AddIfExists(Path.Combine(root, "rerelease"), "GameData Rerelease", dirs, seen);
+    }
+
+    private static void AddSteamDirectories(List<(string, string)> dirs, HashSet<string> seen)
+    {
+        var ultimate = SteamLibraryLocator.FindGameDirectory(UltimateDoomSteamAppId, UltimateDoomSteamFolderName);
+
+        if (ultimate != null)
+        {
+            AddIfExists(Path.Combine(ultimate, "base"), "Steam Classic", dirs, seen);
+            AddIfExists(Path.Combine(ultimate, "base", "doom2"), "Steam Classic", dirs, seen);
+            AddIfExists(Path.Combine(ultimate, "base", "plutonia"), "Steam Classic", dirs, seen);
+            AddIfExists(Path.Combine(ultimate, "base", "tnt"), "Steam Classic", dirs, seen);
+        }
+
+        var doom2 = SteamLibraryLocator.FindGameDirectory(Doom2SteamAppId, Doom2SteamFolderName);
+
+        if (doom2 != null)
+            AddIfExists(Path.Combine(doom2, "base"), "Steam Classic", dirs, seen);
+
+        var finalDoom = SteamLibraryLocator.FindGameDirectory(FinalDoomSteamAppId, FinalDoomSteamFolderName);
+
+        if (finalDoom != null)
+            AddIfExists(Path.Combine(finalDoom, "base"), "Steam Classic", dirs, seen);
+
+        if (ultimate != null)
+            AddIfExists(Path.Combine(ultimate, "rerelease"), "Steam Rerelease", dirs, seen);
+    }
+
+    private static void CollectPwads(string dir, string group, HashSet<string> seen, List<AppDiscoveredWad> results)
+    {
+        if (!Directory.Exists(dir))
+            return;
+
+        foreach (var file in Directory.EnumerateFiles(dir).OrderBy(static f => f, StringComparer.OrdinalIgnoreCase))
+        {
+            if (!file.EndsWith(".wad", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var fullPath = Path.GetFullPath(file);
+
+            if (HasWadMagic(fullPath, "PWAD"u8) && seen.Add(fullPath))
+                results.Add(new(Path.GetFileName(file), fullPath, group));
+        }
     }
 
     private static Dictionary<string, string> IndexWadFiles(string dir)
@@ -329,9 +311,14 @@ public class AppInstallation(AppUserPaths userPaths)
         return fs.Read(magic) == 4 && magic.SequenceEqual(expected);
     }
 
-    private static void AddIfExists(string path, string group, List<(string, string)> dirs)
+    private static void AddIfExists(string path, string group, List<(string, string)> dirs, HashSet<string> seen)
     {
-        if (Directory.Exists(path))
-            dirs.Add((path, group));
+        if (!Directory.Exists(path))
+            return;
+
+        var normalized = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+
+        if (seen.Add(normalized))
+            dirs.Add((normalized, group));
     }
 }

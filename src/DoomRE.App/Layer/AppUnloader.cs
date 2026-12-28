@@ -12,9 +12,9 @@ public class AppUnloader(Log log, AppWadContent wadContent, AppLaunchOptions opt
         if (!wadContent.IsLoaded)
             return;
 
-        var interactive = !Console.IsOutputRedirected
-            && string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ALVORKIT_WINDOWING_AGENT"))
-            && !options.TimeDemo;
+        // portable-env-allow: AlvorKit headless windowing agent harness signal
+        var headlessAgent = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ALVORKIT_WINDOWING_AGENT"));
+        var interactive = !Console.IsOutputRedirected && !headlessAgent && !options.TimeDemo;
 
         if (!options.ShowEndoom && !interactive)
             return;

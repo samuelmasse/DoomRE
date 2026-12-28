@@ -1,11 +1,12 @@
-var installation = new AppInstallation(new AppUserPaths());
+var installation = AppInstallation.CreateDefault();
 var catalog = new AppGameCatalog();
 var iwads = installation.DiscoverClassicIwads();
 
 if (iwads.Count == 0)
 {
     Console.Error.WriteLine(
-        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam or drop IWADs into Documents/My Games/DoomRE/Wads.");
+        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam, copy IWADs into "
+        + "Documents/My Games/DoomRE/GameData, or set DOOMRE_GAME_DATA.");
     return 1;
 }
 
@@ -170,10 +171,22 @@ static void StepSyncedTic(
 static NetNode CreateNode(string iwadPath)
 {
     var logRuntime = new LogRuntime(TextWriter.Null);
-    var root = new Injector();
-    root.Add(logRuntime.Log);
-    var scopes = new InjectorScopeGraph(root, "net-root");
-    var app = scopes.Scope<AppScope>(root, "net-app").With(AppLaunchOptions.Parse(["-iwad", iwadPath]));
+    var injector = new Injector();
+    injector.Add(logRuntime.Log);
+    var scopes = new InjectorScopeGraph(injector, "net-root");
+    var root = scopes.Scope<RootScope>(injector, "root");
+    root.Add(new GameUserPaths("DoomRE"));
+    var config = new ConfigBuilder()
+        .WithEnvPrefix("DOOMRE")
+        .WithEnvironment(new Dictionary<string, string?>())
+        .Add<RootGameDataConfig>()
+        .Add<AppLaunchConfig>()
+        .Add<AppRulesConfig>()
+        .Add<AppNetConfig>()
+        .Build(["--iwad", iwadPath]);
+    root.Handler(new RootConfigHandler(config));
+    root.Add(config);
+    var app = scopes.Scope<AppScope>(root, "net-app");
     scopes.Run<AppLoaderScope>(app, static l => l.Get<AppLoader>().Run());
     var wad = app.Get<AppWadContent>();
 
@@ -187,7 +200,7 @@ static ActivePlay StartWorldAndLevel(NetNode node, AppGameCatalog catalog, NetSt
 {
     var world = node.Scopes.Scope<WorldScope>(node.App, "net-world");
     var session = world.Get<WorldSession>();
-    session.StartNewGame((DoomSkill)start.Skill, start.Episode, start.Map, AppLaunchOptions.Parse([]));
+    session.StartNewGame((DoomSkill)start.Skill, start.Episode, start.Map, AppLaunchOptions.Default);
     session.State.Rules.IsNetGame = true;
     session.State.Rules.Deathmatch = start.Deathmatch;
     session.State.Totals.ConsolePlayer = localSlot;

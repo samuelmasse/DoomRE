@@ -6,7 +6,7 @@ public record AppGamePickerProps(
     IReadOnlyList<AppGamePickerRow> Games,
     IReadOnlyList<AppGamePickerMod> Mods,
     string ModsLocation,
-    string WadsDirectory,
+    string GameDataDirectory,
     int FilterThreshold,
     Func<string> GetFilter,
     Action<string> SetFilter,
@@ -17,7 +17,7 @@ public record AppGamePickerProps(
     Action<AppDiscoveredWad> LaunchGame,
     Func<AppDiscoveredWad, bool> IsPwadEnabled,
     Action<AppDiscoveredWad> TogglePwad,
-    Action OpenWadsFolder,
+    Action OpenGameDataFolder,
     Action OpenSettings,
     Action Cancel,
     string CancelLabel);

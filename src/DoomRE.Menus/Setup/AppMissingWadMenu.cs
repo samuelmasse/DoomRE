@@ -88,7 +88,7 @@ public class AppMissingWadMenu(RootBlendUi bl)
                     {
                         Node(folderSection)
                             .Mutate(bl.S.MutedLabel)
-                            .TextV("MY GAMES WAD FOLDER (CREATED AUTOMATICALLY)");
+                            .TextV("MY GAMES GAME DATA FOLDER (CREATED AUTOMATICALLY)");
 
                         Node(folderSection, out var pathRow)
                             .Mutate(bl.S.HorizontalRow)
@@ -100,13 +100,13 @@ public class AppMissingWadMenu(RootBlendUi bl)
                                 .SizeWeightV(1f)
                                 .SizeV((0f, bl.S.Metrics.ButtonHeight))
                                 .TextColorV(bl.S.Palette.Text)
-                                .TextV(props.WadsDirectory);
+                                .TextV(props.GameDataDirectory);
 
                             Node(pathRow)
                                 .Mutate(bl.S.ActiveButton)
                                 .SizeWeightTypeV(SizeWeightType.Self)
-                                .TextV("Open WADs Folder")
-                                .OnClickF(props.OpenWadsFolder);
+                                .TextV("Open GameData Folder")
+                                .OnClickF(props.OpenGameDataFolder);
                         }
 
                         Node(folderSection)

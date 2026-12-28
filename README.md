@@ -6,7 +6,7 @@
 
 DoomRE is a C# / .NET 11 reimplementation of vanilla DOOM v1.9 built on [AlvorKit](https://github.com/samuelmasse/AlvorKit).
 
-It runs The Ultimate DOOM, DOOM II, Final DOOM (TNT Evilution and The Plutonia Experiment), Freedoom, and custom `-file` PWADs with bit-exact vanilla v1.9 demo sync across all 132 official maps. Sync is verified against all 13 built-in IWAD demos and 6 full-game DSDA TAS runs (94 maps, 90,034 tics).
+It runs The Ultimate DOOM, DOOM II, Final DOOM (TNT Evilution and The Plutonia Experiment), Freedoom, and custom `--file` PWADs with bit-exact vanilla v1.9 demo sync across all 132 official maps. Sync is verified against all 13 built-in IWAD demos and 6 full-game DSDA TAS runs (94 maps, 90,034 tics).
 
 This repository contains no DOOM game assets. Supply your own legally owned IWADs (`DOOM.WAD`, `DOOM2.WAD`, `PLUTONIA.WAD`, `TNT.WAD`) or [Freedoom](https://freedoom.github.io/).
 
@@ -14,7 +14,7 @@ This repository contains no DOOM game assets. Supply your own legally owned IWAD
 
 ### Simulation
 
-The simulation runs headless at 35 Hz using 16.16 fixed-point math, 32-bit binary angle tables, vanilla `P_Random`/`M_Random`, and AlvorKit's typed ECS (`LevelEntArena`). It implements all 9 weapons (including BFG tracers), all DOOM 1 and DOOM II monsters and bosses, linedef specials 1 to 141, sector specials 1 to 17, Nightmare respawns, MAP30 telefragging, 64-bit-safe saves (`doomsav0..5.dsg`), and `.lmp` demo playback and recording (`-record`).
+The simulation runs headless at 35 Hz using 16.16 fixed-point math, 32-bit binary angle tables, vanilla `P_Random`/`M_Random`, and AlvorKit's typed ECS (`LevelEntArena`). It implements all 9 weapons (including BFG tracers), all DOOM 1 and DOOM II monsters and bosses, linedef specials 1 to 141, sector specials 1 to 17, Nightmare respawns, MAP30 telefragging, 64-bit-safe saves (`doomsav0..5.dsg`), and `.lmp` demo playback and recording (`--record`).
 
 ### Classic and modern Vulkan renderers
 
@@ -32,7 +32,7 @@ Both renderers stay loaded at the same time so pressing `F5` (or changing Render
 
 The frontend covers the classic attract loop, DOOM 1 animated `WIA*` intermission maps, Cast Call, inline save-slot naming, runtime IWAD switching, live keybind remapping, persisted window layout, and the 80x25 CP437/ANSI `ENDOOM` screen on exit.
 
-Multiplayer (`DoomRE.Protocol` and `DoomRE.Net`) supports 2 to 4 players over star-topology host-relayed UDP lockstep with `BACKUPTICS = 12`, retransmit recovery, `-extratic`, per-tic consistency checks, Co-op, Deathmatch 1.0 and 2.0 (`-altdeath`), in-place player respawning, `\` Co-op spy view, `T` chat, and Co-op / Deathmatch intermission scoreboards.
+Multiplayer (`DoomRE.Protocol` and `DoomRE.Net`) supports 2 to 4 players over star-topology host-relayed UDP lockstep with `BACKUPTICS = 12`, retransmit recovery, `--extra-tic`, per-tic consistency checks, Co-op, Deathmatch 1.0 and 2.0 (`--alt-death`), in-place player respawning, `\` Co-op spy view, `T` chat, and Co-op / Deathmatch intermission scoreboards.
 
 ## WAD files and user data
 
@@ -40,8 +40,9 @@ On first run, DoomRE creates `Documents/My Games/DoomRE/`:
 
 ```text
 Documents/My Games/DoomRE/
-├── Wads/          drop DOOM.WAD, DOOM2.WAD, FREEDOOM1.WAD, PWADs here
+├── GameData/      drop DOOM.WAD, DOOM2.WAD, FREEDOOM1.WAD, PWADs here
 ├── Saves/         doomsav0.dsg .. doomsav5.dsg
+├── Config.toml    optional startup configuration overrides
 ├── Settings.toml  gameplay, audio, and renderer settings
 ├── Controls.toml  keyboard, mouse, and controller bindings
 └── Window.toml    persisted release window mode, monitor, VSync, and FPS caps
@@ -49,11 +50,11 @@ Documents/My Games/DoomRE/
 
 IWAD lookup checks three places in order:
 
-1. Command line (`-iwad <name-or-path>`).
-2. `Documents/My Games/DoomRE/Wads/` (and `Documents/My Games/DoomRE/`).
-3. Steam libraries via `libraryfolders.vdf` on Windows, Linux, and macOS (preferring classic `base/` v1.9 WADs over `rerelease/`).
+1. Explicit override via `--iwad <name-or-path>`, `--game-data <dir>`, `DOOMRE_GAME_DATA`, or `Config.toml`.
+2. `Documents/My Games/DoomRE/GameData/`.
+3. Steam libraries via `SteamLibraryLocator` (`appmanifest_2280.acf`, `2300`, `2290`, and `libraryfolders.vdf`) on Windows, Linux, and macOS (preferring classic `base/` v1.9 WADs over `rerelease/`).
 
-If no IWAD is found, DoomRE opens a setup screen with links to your `Wads` folder, Steam, and Freedoom, and launches automatically as soon as a `.wad` file is dropped in. When more than one IWAD (or PWAD mod) is available and `-iwad` is not passed, a startup picker lets you choose the game and optional mods. You can come back to the picker anytime with `F7` or Options -> Switch Game.
+If no IWAD is found, DoomRE opens a setup screen with links to your `GameData` folder, Steam, and Freedoom, and launches automatically as soon as a `.wad` file is dropped in. When more than one IWAD (or PWAD mod) is available and `--iwad` is not passed, a startup picker lets you choose the game and optional mods. You can come back to the picker anytime with `F7` or Options -> Switch Game.
 
 ## Set up and build
 
@@ -89,33 +90,37 @@ dotnet run --project scripts/DoomRE.Package -c Release
 
 ## Command-line options
 
-| Flag                                    | Description                                                                                  |
-| :-------------------------------------- | :------------------------------------------------------------------------------------------- |
-| `-iwad <name-or-path>`                  | Select an IWAD (`DOOM.WAD`, `DOOM2.WAD`, `PLUTONIA.WAD`, `TNT.WAD`, `FREEDOOM1.WAD`, etc.).  |
-| `-file <pwad1> [pwad2 ...]`             | Load one or more PWADs on top of the active IWAD.                                            |
-| `-warp <ep> <map>` or `-warp <map>`     | Warp directly to a map (`-warp 1 1` for E1M1, `-warp 1` for MAP01).                          |
-| `-skill <1..5>`                         | Difficulty level (1 = I'm Too Young to Die .. 5 = Nightmare!).                               |
-| `-nomonsters`, `-fast`, `-respawn`      | Classic gameplay modifiers.                                                                  |
-| `-deathmatch`, `-altdeath`              | Deathmatch 1.0 or Deathmatch 2.0 (30-second item respawns).                                  |
-| `-playdemo <lump-or-file>`              | Play an IWAD demo lump (`DEMO1`) or external `.lmp` file at 35 Hz.                           |
-| `-timedemo <lump-or-file>`              | Uncapped demo playback; logs final state and exits when done.                                |
-| `-demospeed <1..64>`                    | Tics stepped per rendered frame during `-timedemo`.                                          |
-| `-record <name>`                        | Record gameplay (including intermissions and finales) to `<name>.lmp` (`Q` stops and saves). |
-| `-host <2..4> [-port 5029] [-extratic]` | Host a 2 to 4 player UDP lockstep game as Player 1.                                          |
-| `-join <ip[:port]> [-extratic]`         | Join a hosted UDP lockstep game as Player 2 to 4.                                            |
-| `-endoom`                               | Print the 80x25 ANSI `ENDOOM` banner even when stdout is redirected.                         |
+All options can also be configured through `Config.toml` (PascalCase keys) or `DOOMRE_*` environment variables. Run `--help` or `--dump-config` to inspect active flags and configuration layers.
+
+| Flag                                        | Description                                                                                  |
+| :------------------------------------------ | :------------------------------------------------------------------------------------------- |
+| `--game-data <dir>`                         | Explicit directory containing DOOM WAD files (`DOOMRE_GAME_DATA`).                           |
+| `--iwad <name-or-path>`                     | Select an IWAD (`DOOM.WAD`, `DOOM2.WAD`, `PLUTONIA.WAD`, `TNT.WAD`, `FREEDOOM1.WAD`, etc.).  |
+| `--file <pwad1> [pwad2 ...]`                | Load one or more PWADs on top of the active IWAD.                                            |
+| `--warp <map>`                              | Warp directly to a map (`--warp E1M1`, `--warp MAP01`, `--warp 1,1`, or `--warp 1`).         |
+| `--skill <1..5>`                            | Difficulty level (1 = I'm Too Young to Die .. 5 = Nightmare!).                               |
+| `--no-monsters`, `--fast`, `--respawn`      | Classic gameplay modifiers.                                                                  |
+| `--deathmatch`, `--alt-death`               | Deathmatch 1.0 or Deathmatch 2.0 (30-second item respawns).                                  |
+| `--play-demo <lump-or-file>`                | Play an IWAD demo lump (`DEMO1`) or external `.lmp` file at 35 Hz.                           |
+| `--time-demo <lump-or-file>`                | Uncapped demo playback; logs final state and exits when done.                                |
+| `--demo-speed <1..64>`                      | Tics stepped per rendered frame during `--time-demo`.                                        |
+| `--record <name>`                           | Record gameplay (including intermissions and finales) to `<name>.lmp` (`Q` stops and saves). |
+| `--host <2..4> [--port 5029] [--extra-tic]` | Host a 2 to 4 player UDP lockstep game as Player 1.                                          |
+| `--join <ip[:port]> [--extra-tic]`          | Join a hosted UDP lockstep game as Player 2 to 4.                                            |
+| `--endoom`                                  | Print the 80x25 ANSI `ENDOOM` banner even when stdout is redirected.                         |
+| `--config <path>`, `--dump-config`          | Load an explicit TOML override file, or print effective configuration provenance and exit.   |
 
 ### Local or LAN multiplayer example
 
 ```powershell
 # Terminal 1: Host (Player 1) on E1M1 Co-op
-dotnet run --project src/DoomRE -c Release -- -iwad DOOM.WAD -host 2 -warp 1 1 -skill 3 -port 5029 -extratic
+dotnet run --project src/DoomRE -c Release -- --iwad DOOM.WAD --host 2 --warp E1M1 --skill 3 --port 5029 --extra-tic
 
 # Terminal 2: Client (Player 2)
-dotnet run --project src/DoomRE -c Release -- -iwad DOOM.WAD -join 127.0.0.1 -port 5029 -extratic
+dotnet run --project src/DoomRE -c Release -- --iwad DOOM.WAD --join 127.0.0.1 --port 5029 --extra-tic
 ```
 
-Pass `-deathmatch` or `-altdeath` on the host for Deathmatch. Press `T` in-game to chat and `\` in Co-op to cycle spy view.
+Pass `--deathmatch` or `--alt-death` on the host for Deathmatch. Press `T` in-game to chat and `\` in Co-op to cycle spy view.
 
 ## Controls
 
@@ -199,7 +204,7 @@ dotnet run --project scripts/DoomRE.AudioVerify -c Release
 # Download all 6 DSDA TAS files into out/tas/ and verify headless sync
 dotnet run --project scripts/DoomRE.DemoVerify -c Release -- --e2e --fetch
 
-# Run the same TAS suite through the offscreen Vulkan client (DoomRE.Dev -timedemo)
+# Run the same TAS suite through the offscreen Vulkan client (DoomRE.Dev --time-demo)
 dotnet run --project scripts/DoomRE.DemoVerify -c Release -- --e2e --client
 
 # Verify any external vanilla v1.9 .lmp file

@@ -134,7 +134,7 @@ public class AppAudio(
             return;
 
         var voice = sfxVoices[channel]!;
-        var opts = new AudioPlayOptions(vol, pan, pitch, false, 0, decoded.FrameCount, false, sfxBus);
+        var opts = new AudioPlayOptions(vol, pan, pitch, false, 0, decoded.FrameCount, null, sfxBus);
 
         if (voice.TryPlay(bank.OpenMemory(decoded.WavBytes), opts, out _))
             slots[channel] = new(true, originKey, priority, isSpatial, openClipping, soundPos);
@@ -205,7 +205,7 @@ public class AppAudio(
         if (genMidi == null || !MusEventParser.TryParse(rawBytes, out var song))
             return;
 
-        musicVoice.TryPlay(bank.OpenOpl2(genMidi, song), new(1f, 0f, 1f, loop, 0, 0, false, musicBus), out _);
+        musicVoice.TryPlay(bank.OpenOpl2(genMidi, song), new(1f, 0f, 1f, loop, 0, 0, null, musicBus), out _);
         music = new(key, oplToken, "OPL2", loop);
     }
 
@@ -223,7 +223,7 @@ public class AppAudio(
 
         var vol = Math.Clamp(gain * 0.72f, 0.25f, 1.5f);
 
-        if (!musicVoice!.TryPlay(bank.OpenOgg(ma, oggBytes, SampleRate), new(vol, 0f, 1f, loop, 0, 0, false, musicBus), out _))
+        if (!musicVoice!.TryPlay(bank.OpenOgg(ma, oggBytes, SampleRate), new(vol, 0f, 1f, loop, 0, 0, null, musicBus), out _))
             return false;
 
         var backend = oggLump.StartsWith("H_", StringComparison.OrdinalIgnoreCase) ? "IDKFA" : "SC-55";

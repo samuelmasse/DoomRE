@@ -2,7 +2,7 @@ namespace DoomRE;
 
 /// <summary>Discovers full-game DSDA TAS demos, custom <c>.lmp</c> files in <c>out/tas</c>, and matching IWADs.</summary>
 [App]
-public class TasWatchCatalog(AppInstallation installation)
+public class TasWatchCatalog(AppInstallation installation, TasWatchConfig config)
 {
     private static readonly TasEntry[] BuiltInSuite =
     [
@@ -56,7 +56,7 @@ public class TasWatchCatalog(AppInstallation installation)
             76),
     ];
 
-    private readonly string tasDirectory = ResolveTasDirectory();
+    private readonly string tasDirectory = ResolveTasDirectory(config);
 
     /// <summary>Gets the resolved local TAS cache directory (<c>out/tas</c> or <c>DOOMRE_TAS_DIR</c>).</summary>
     public string TasDirectory => tasDirectory;
@@ -169,12 +169,10 @@ public class TasWatchCatalog(AppInstallation installation)
         }
     }
 
-    private static string ResolveTasDirectory()
+    private static string ResolveTasDirectory(TasWatchConfig config)
     {
-        var env = Environment.GetEnvironmentVariable("DOOMRE_TAS_DIR");
-
-        if (!string.IsNullOrWhiteSpace(env))
-            return Path.GetFullPath(env.Trim());
+        if (!string.IsNullOrWhiteSpace(config.TasDir))
+            return Path.GetFullPath(config.TasDir.Trim());
 
         var root = FindRepoRoot(Environment.CurrentDirectory) ?? FindRepoRoot(AppContext.BaseDirectory);
         return root != null ? Path.Combine(root, "out", "tas") : Path.GetFullPath(Path.Combine("out", "tas"));

@@ -41,7 +41,10 @@ public class AppStart(
     }
 
     /// <summary>Loads app services, binds save handlers, registers clean teardown, and reveals the window.</summary>
-    public bool Initialize(bool loadIwad = true)
+    public bool Initialize() => Initialize(true);
+
+    /// <summary>Loads app services, binds save handlers, registers clean teardown, and reveals the window.</summary>
+    public bool Initialize(bool loadIwad)
     {
         scopes.Run<AppLoaderScope>(app, loader =>
         {

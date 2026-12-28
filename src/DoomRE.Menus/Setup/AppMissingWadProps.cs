@@ -2,10 +2,10 @@ namespace DoomRE;
 
 /// <summary>Explicit display state and action callbacks passed into <see cref="AppMissingWadMenu"/>.</summary>
 public record AppMissingWadProps(
-    string WadsDirectory,
+    string GameDataDirectory,
     string? RequestedIwad,
     Func<string> GetStatus,
-    Action OpenWadsFolder,
+    Action OpenGameDataFolder,
     Action OpenSteam,
     Action OpenFreedoom,
     Action Rescan,

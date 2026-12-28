@@ -178,11 +178,11 @@ public class DemoTasE2ERunner(DemoTraceVerifier verifier, AppGameCatalog catalog
         };
         psi.Environment["ALVORKIT_WINDOWING_AGENT"] = "1";
         psi.Environment["ALVORKIT_AUDIO_SILENT"] = "1";
-        psi.ArgumentList.Add("-iwad");
+        psi.ArgumentList.Add("--iwad");
         psi.ArgumentList.Add(iwadPath);
-        psi.ArgumentList.Add("-timedemo");
+        psi.ArgumentList.Add("--time-demo");
         psi.ArgumentList.Add(lmpPath);
-        psi.ArgumentList.Add("-demospeed");
+        psi.ArgumentList.Add("--demo-speed");
         psi.ArgumentList.Add("64");
         return psi;
     }

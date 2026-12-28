@@ -2,7 +2,7 @@ namespace DoomRE;
 
 /// <summary>Resolves savegame slot paths under <c>Documents/My Games/DoomRE/Saves/</c> and reads slot headers.</summary>
 [App]
-public class AppSavePaths(AppUserPaths userPaths)
+public class AppSavePaths(GameUserPaths userPaths)
 {
     public const uint SaveMagic = 0x45524D44u;
     public const int SaveVersion = 2;

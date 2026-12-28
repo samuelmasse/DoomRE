@@ -4,15 +4,20 @@ namespace DoomRE;
 [AppLoader]
 public class AppLoader(
     Log log,
-    AppUserPaths userPaths,
+    GameUserPaths userPaths,
     AppLaunchOptions options,
     AppInstallation installation,
     AppWadContent wadContent)
 {
+    /// <summary>Creates <c>Documents/My Games/DoomRE/</c> and loads the active IWAD.</summary>
+    public void Run() => Run(true);
+
     /// <summary>Creates <c>Documents/My Games/DoomRE/</c> and loads the active IWAD when <paramref name="loadIwad"/> is true.</summary>
-    public void Run(bool loadIwad = true)
+    public void Run(bool loadIwad)
     {
-        userPaths.EnsureDirectories();
+        userPaths.EnsureCreated();
+        Directory.CreateDirectory(userPaths.GameDataDirectory);
+        Directory.CreateDirectory(userPaths.SavesDirectory);
 
         if (!loadIwad)
             return;

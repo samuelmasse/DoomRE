@@ -2,7 +2,7 @@ namespace DoomRE;
 
 /// <summary>Loads and persists <see cref="AppUserSettings"/> in <c>Settings.toml</c>.</summary>
 [App]
-public class AppSettingsStore(AppUserPaths userPaths, AppUserSettings settings)
+public class AppSettingsStore(GameUserPaths userPaths, AppUserSettings settings)
 {
     /// <summary>Gets the resolved path to the active <c>Settings.toml</c> file.</summary>
     public string SettingsPath => userPaths.SettingsPath;

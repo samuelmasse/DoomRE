@@ -1,10 +1,11 @@
-var installation = new AppInstallation(new AppUserPaths());
+var installation = AppInstallation.CreateDefault();
 var iwads = installation.DiscoverClassicIwads();
 
 if (iwads.Count == 0)
 {
     Console.Error.WriteLine(
-        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam or drop IWADs into Documents/My Games/DoomRE/Wads.");
+        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam, copy IWADs into "
+        + "Documents/My Games/DoomRE/GameData, or set DOOMRE_GAME_DATA.");
     return 1;
 }
 
@@ -95,8 +96,8 @@ static (float Rms, float Peak, float Dc) VerifyOfflineMix(WadArchive archive, Wa
         return true;
     }
 
-    musicVoice.Play(OpenMusic, new(0.8f, 0f, 1f, true, 0, 0, false, musicBus));
-    sfxVoice.Play(OpenSfx, new(0.9f, -0.25f, 1f, false, 0, sfx.FrameCount, false, sfxBus));
+    musicVoice.Play(OpenMusic, new(0.8f, 0f, 1f, true, 0, 0, null, musicBus));
+    sfxVoice.Play(OpenSfx, new(0.9f, -0.25f, 1f, false, 0, sfx.FrameCount, null, sfxBus));
 
     var samples = new float[mixerRate * 2 * 2];
     mixer.Render(samples);
@@ -163,7 +164,7 @@ static void VerifyPitchAndLoop(WadGenMidi genMidi)
         return true;
     }
 
-    voice.Play(OpenA4, new(1f, 0f, 1f, true, 0, 0, false, bus));
+    voice.Play(OpenA4, new(1f, 0f, 1f, true, 0, 0, null, bus));
     var buf = new float[mixerRate * 2 * 2];
     mixer.Render(buf);
 
@@ -260,7 +261,7 @@ static void VerifyRemasterOgg(AppRemasterAssets remaster, ReadOnlySpan<byte> mus
         return ok;
     }
 
-    voice.Play(OpenOgg, new(Math.Clamp(gain * 0.72f, 0.25f, 1.5f), 0f, 1f, true, 0, 0, false, bus));
+    voice.Play(OpenOgg, new(Math.Clamp(gain * 0.72f, 0.25f, 1.5f), 0f, 1f, true, 0, 0, null, bus));
     var samples = new float[mixerRate * 2 * 2];
     mixer.Render(samples);
 

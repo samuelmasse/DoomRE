@@ -145,7 +145,7 @@ public class AppRemasterAssets(AppInstallation installation, AppWadContent wadCo
     {
         foreach (var (dir, group) in installation.GetSearchDirectories())
         {
-            if (group is not ("My Games" or "Steam Rerelease"))
+            if (group is not ("GameData" or "GameData Rerelease" or "UserData" or "Steam Rerelease"))
                 continue;
 
             var found = FindFileCaseInsensitive(dir, "extras.wad");
@@ -163,7 +163,7 @@ public class AppRemasterAssets(AppInstallation installation, AppWadContent wadCo
 
         foreach (var (dir, group) in installation.GetSearchDirectories())
         {
-            if (!group.Equals("Steam Rerelease", StringComparison.OrdinalIgnoreCase))
+            if (!group.EndsWith("Rerelease", StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var found = FindFileCaseInsensitive(dir, canonical);

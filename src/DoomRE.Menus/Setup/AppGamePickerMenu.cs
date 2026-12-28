@@ -272,13 +272,13 @@ public class AppGamePickerMenu(RootBlendUi bl)
                     .SizeWeightV(1f)
                     .SizeV((0f, bl.S.Metrics.ButtonHeight))
                     .TextColorV(bl.S.Palette.Text)
-                    .TextV(props.WadsDirectory);
+                    .TextV(props.GameDataDirectory);
 
                 Node(row)
                     .Mutate(bl.S.Button)
                     .SizeWeightTypeV(SizeWeightType.Self)
                     .TextV("Open Folder")
-                    .OnClickF(props.OpenWadsFolder);
+                    .OnClickF(props.OpenGameDataFolder);
             }
         }
     }

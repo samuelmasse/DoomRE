@@ -7,7 +7,7 @@ public class MissingWadState(
     RootScreen screen,
     RootUi ui,
     RootBlendUi blend,
-    AppUserPaths userPaths,
+    GameUserPaths userPaths,
     AppControls controls,
     AppLaunchOptions options,
     AppInstallation installation,
@@ -30,12 +30,13 @@ public class MissingWadState(
     public override void Load()
     {
         launcherLease = controls.LauncherContext.Acquire();
-        userPaths.EnsureDirectories();
+        userPaths.EnsureCreated();
+        Directory.CreateDirectory(userPaths.GameDataDirectory);
         var props = new AppMissingWadProps(
-            userPaths.WadsDirectory,
+            userPaths.GameDataDirectory,
             options.IwadPath,
             () => status,
-            OpenWadsFolder,
+            OpenGameDataFolder,
             OpenSteam,
             OpenFreedoom,
             () => TryScanAndLaunch(true),
@@ -79,11 +80,12 @@ public class MissingWadState(
     /// <inheritdoc />
     public override void Render() => graphics.Clear(blend.S.Palette.AppBackground);
 
-    private void OpenWadsFolder()
+    private void OpenGameDataFolder()
     {
-        userPaths.EnsureDirectories();
-        LaunchExternal(userPaths.WadsDirectory);
-        status = "Opened My Games/DoomRE/Wads — drop a .wad file to launch.";
+        userPaths.EnsureCreated();
+        Directory.CreateDirectory(userPaths.GameDataDirectory);
+        LaunchExternal(userPaths.GameDataDirectory);
+        status = "Opened My Games/DoomRE/GameData — drop a .wad file to launch.";
     }
 
     private void OpenSteam()
@@ -95,7 +97,7 @@ public class MissingWadState(
     private void OpenFreedoom()
     {
         LaunchExternal(FreedoomDownloadUrl);
-        status = "Opened Freedoom download page — extract .wad into Wads/.";
+        status = "Opened Freedoom download page — extract .wad into GameData/.";
     }
 
     private void TryScanAndLaunch(bool manual)
@@ -106,7 +108,7 @@ public class MissingWadState(
             pendingSize = 0;
 
             if (manual)
-                status = "No IWAD found yet — drop a .wad into Wads/ or install on Steam.";
+                status = "No IWAD found yet — drop a .wad into GameData/ or install on Steam.";
 
             return;
         }

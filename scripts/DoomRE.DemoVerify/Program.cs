@@ -14,13 +14,14 @@ if (args.Length >= 3 && args[0] == "--tas")
     return tasRunner.RunSingle(args[1], args[2], expectedMaps);
 }
 
-var installation = new AppInstallation(new AppUserPaths());
+var installation = AppInstallation.CreateDefault();
 var iwads = installation.DiscoverClassicIwads();
 
 if (iwads.Count == 0)
 {
     Console.Error.WriteLine(
-        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam or drop IWADs into Documents/My Games/DoomRE/Wads.");
+        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam, copy IWADs into "
+        + "Documents/My Games/DoomRE/GameData, or set DOOMRE_GAME_DATA.");
     return 1;
 }
 
@@ -124,7 +125,7 @@ static void RunMapProbe(
     try
     {
         var session = world.Get<WorldSession>();
-        session.StartNewGame(DoomSkill.Medium, ep, map, AppLaunchOptions.Parse([]));
+        session.StartNewGame(DoomSkill.Medium, ep, map, AppLaunchOptions.Default);
         scopes.Run<WorldLoaderScope>(world, static l => l.Get<WorldLoader>().Run());
 
         var level = scopes.Scope<LevelScope>(world, lump).With(new LevelDescriptor(ep, map, lump));
@@ -231,7 +232,7 @@ static DemoSnapshot RunScript(
     try
     {
         var session = world.Get<WorldSession>();
-        session.StartNewGame(DoomSkill.Medium, 1, 1, AppLaunchOptions.Parse([]));
+        session.StartNewGame(DoomSkill.Medium, 1, 1, AppLaunchOptions.Default);
         scopes.Run<WorldLoaderScope>(world, static l => l.Get<WorldLoader>().Run());
 
         var lump = catalog.GetMapLumpName(wad.Identity.Mode, 1, 1);

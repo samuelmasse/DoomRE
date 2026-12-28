@@ -11,18 +11,23 @@ public static class AppGamePickerCatalog
         List<AppDiscoveredWad> discovered,
         int maxLocationLength)
     {
-        List<AppDiscoveredWad> myGames = [];
+        List<AppDiscoveredWad> configured = [];
+        List<AppDiscoveredWad> userData = [];
         List<AppDiscoveredWad> steam = [];
 
         foreach (var wad in discovered)
         {
-            if (wad.SourceGroup.StartsWith("Steam", StringComparison.OrdinalIgnoreCase)) steam.Add(wad);
-            else myGames.Add(wad);
+            if (wad.SourceGroup.StartsWith("Steam", StringComparison.OrdinalIgnoreCase))
+                steam.Add(wad);
+            else if (wad.SourceGroup.StartsWith("GameData", StringComparison.OrdinalIgnoreCase))
+                configured.Add(wad);
+            else userData.Add(wad);
         }
 
         List<AppGamePickerGroup> groups = [];
         List<AppGamePickerRow> rows = [];
-        AppendGroup(groups, rows, "My Games", myGames, maxLocationLength);
+        AppendGroup(groups, rows, "Configured GameData", configured, maxLocationLength);
+        AppendGroup(groups, rows, "My Games / GameData", userData, maxLocationLength);
         AppendGroup(groups, rows, "Found in Steam", steam, maxLocationLength);
         return (groups, rows);
     }

@@ -31,10 +31,22 @@ public class DemoTraceVerifier
     public static (InjectorScopeGraph Scopes, AppScope App, AppWadContent Wad) CreateHeadlessApp(string iwadPath)
     {
         var logRuntime = new LogRuntime(TextWriter.Null);
-        var root = new Injector();
-        root.Add(logRuntime.Log);
-        var scopes = new InjectorScopeGraph(root, "headless-root");
-        var app = scopes.Scope<AppScope>(root, "headless-app").With(AppLaunchOptions.Parse(["-iwad", iwadPath]));
+        var injector = new Injector();
+        injector.Add(logRuntime.Log);
+        var scopes = new InjectorScopeGraph(injector, "headless-root");
+        var root = scopes.Scope<RootScope>(injector, "root");
+        root.Add(new GameUserPaths("DoomRE"));
+        var config = new ConfigBuilder()
+            .WithEnvPrefix("DOOMRE")
+            .WithEnvironment(new Dictionary<string, string?>())
+            .Add<RootGameDataConfig>()
+            .Add<AppLaunchConfig>()
+            .Add<AppRulesConfig>()
+            .Add<AppNetConfig>()
+            .Build(["--iwad", iwadPath]);
+        root.Handler(new RootConfigHandler(config));
+        root.Add(config);
+        var app = scopes.Scope<AppScope>(root, "headless-app");
         scopes.Run<AppLoaderScope>(app, static l => l.Get<AppLoader>().Run());
         var wad = app.Get<AppWadContent>();
 
@@ -57,7 +69,7 @@ public class DemoTraceVerifier
     private static void ConfigureSession(WorldScope world, WadDemo demo)
     {
         var session = world.Get<WorldSession>();
-        session.StartNewGame((DoomSkill)demo.Skill, demo.Episode, demo.Map, AppLaunchOptions.Parse([]));
+        session.StartNewGame((DoomSkill)demo.Skill, demo.Episode, demo.Map, AppLaunchOptions.Default);
         session.State.Rules.Deathmatch = demo.Deathmatch;
         session.State.Rules.RespawnMonsters = demo.Respawn;
         session.State.Rules.FastMonsters = demo.Fast;
