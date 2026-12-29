@@ -1,77 +1,77 @@
-var verifier = new DemoTraceVerifier();
-var catalog = new AppGameCatalog();
-var tasRunner = new DemoTasE2ERunner(verifier, catalog);
+var root = new RootCommand(
+    "Verify DoomRE map sweeps, vanilla v1.9 built-in demos, save/load determinism, and DSDA TAS runs.");
+new ConfigBuilder()
+    .WithEnvPrefix("DOOMRE")
+    .Add<RootGameDataConfig>()
+    .Add<DemoVerifyE2eConfig>()
+    .Add<DemoVerifyTasConfig>()
+    .BindCommand(root, Execute);
 
-if (args.Length >= 3 && args[0] == "--tas")
+return root.Parse(args).Invoke(new InvocationConfiguration { EnableDefaultExceptionHandler = false });
+
+static int Execute(ConfigLoadResult resolved)
 {
-    var expectedMaps = 0;
+    var gameData = resolved.Get<RootGameDataConfig>();
+    var e2e = resolved.Get<DemoVerifyE2eConfig>();
+    var tas = resolved.Get<DemoVerifyTasConfig>();
+    var verifier = new DemoTraceVerifier();
+    var catalog = new AppGameCatalog();
+    var tasRunner = new DemoTasE2ERunner(verifier, catalog);
 
-    if (args.Length >= 5 && args[3] == "--expect-maps")
-        expectedMaps = int.Parse(args[4], CultureInfo.InvariantCulture);
-    else if (args.Length >= 4 && int.TryParse(args[3], CultureInfo.InvariantCulture, out var positional))
-        expectedMaps = positional;
-
-    return tasRunner.RunSingle(args[1], args[2], expectedMaps);
-}
-
-var installation = AppInstallation.CreateDefault();
-var iwads = installation.DiscoverClassicIwads();
-
-if (iwads.Count == 0)
-{
-    Console.Error.WriteLine(
-        "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam, copy IWADs into "
-        + "Documents/My Games/DoomRE/GameData, or set DOOMRE_GAME_DATA.");
-    return 1;
-}
-
-if (args.Length >= 1 && args[0] == "--e2e")
-{
-    var fetch = args.Contains("--fetch", StringComparer.OrdinalIgnoreCase);
-    var client = args.Contains("--client", StringComparer.OrdinalIgnoreCase);
-    var dirIdx = FindArgIndex(args, "--dir");
-    var tasDir = dirIdx >= 0 && dirIdx + 1 < args.Length
-        ? Path.GetFullPath(args[dirIdx + 1])
-        : DemoTasE2ERunner.ResolveDefaultTasDir();
-    return tasRunner.RunSuite(iwads, tasDir, fetch, true, client);
-}
-
-var totalMaps = 0;
-var totalDemos = 0;
-var totalDemoTics = 0;
-
-foreach (var iwad in iwads)
-{
-    var mapCount = VerifyAllMaps(iwad.FullPath, catalog);
-    totalMaps += mapCount;
-
-    var (demosRun, ticsRun) = VerifyBuiltInDemos(iwad.FullPath, iwad.FileName, catalog, verifier);
-    totalDemos += demosRun;
-    totalDemoTics += ticsRun;
-    Console.WriteLine(
-        $"PASS {iwad.FileName}: {mapCount} maps loaded+ticked, {demosRun} built-in demos ({ticsRun} tics) bit-exact to vanilla v1.9.");
-}
-
-VerifySaveLoadDeterminism(iwads[0].FullPath, catalog);
-Console.WriteLine(
-    $"DemoVerify complete: {totalMaps} maps swept, {totalDemos} built-in demos ({totalDemoTics} tics) vanilla-synced, " +
-    "save/load round-trip bit-identical.");
-return tasRunner.RunSuite(iwads, DemoTasE2ERunner.ResolveDefaultTasDir(), false, false, false);
-
-static int FindArgIndex(string[] args, string flag)
-{
-    for (var i = 0; i < args.Length; i++)
+    if (tas.Tas)
     {
-        if (args[i].Equals(flag, StringComparison.OrdinalIgnoreCase))
-            return i;
+        if (string.IsNullOrWhiteSpace(tas.Iwad) || string.IsNullOrWhiteSpace(tas.Demo))
+        {
+            Console.Error.WriteLine("Option '--tas' requires positional <iwad> and <demo> arguments.");
+            return 2;
+        }
+
+        var expectedMaps = tas.ExpectMaps > 0 ? tas.ExpectMaps : tas.ExpectedMaps ?? 0;
+        return tasRunner.RunSingle(tas.Iwad, tas.Demo, expectedMaps, gameData);
     }
 
-    return -1;
+    var installation = new AppInstallation(new GameUserPaths("DoomRE"), gameData);
+    var iwads = installation.DiscoverClassicIwads();
+
+    if (iwads.Count == 0)
+    {
+        Console.Error.WriteLine(
+            "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam, copy IWADs into "
+            + "Documents/My Games/DoomRE/GameData, pass --game-data, or set DOOMRE_GAME_DATA.");
+        return 1;
+    }
+
+    var tasDir = DemoTasE2ERunner.ResolveTasDir(e2e.Dir, e2e.TasDir);
+
+    if (e2e.E2e)
+        return tasRunner.RunSuite(iwads, tasDir, e2e.Fetch, true, e2e.Client, gameData);
+
+    var totalMaps = 0;
+    var totalDemos = 0;
+    var totalDemoTics = 0;
+
+    foreach (var iwad in iwads)
+    {
+        var mapCount = VerifyAllMaps(iwad.FullPath, catalog, gameData);
+        totalMaps += mapCount;
+
+        var (demosRun, ticsRun) = VerifyBuiltInDemos(iwad.FullPath, iwad.FileName, catalog, verifier, gameData);
+        totalDemos += demosRun;
+        totalDemoTics += ticsRun;
+        Console.WriteLine(
+            $"PASS {iwad.FileName}: {mapCount} maps loaded+ticked, {demosRun} built-in demos ({ticsRun} tics) bit-exact to vanilla v1.9.");
+    }
+
+    VerifySaveLoadDeterminism(iwads[0].FullPath, catalog, gameData);
+    Console.WriteLine(
+        $"DemoVerify complete: {totalMaps} maps swept, {totalDemos} built-in demos ({totalDemoTics} tics) vanilla-synced, " +
+        "save/load round-trip bit-identical.");
+    return tasRunner.RunSuite(iwads, tasDir, false, false, false, gameData);
 }
 
-static int VerifyAllMaps(string iwadPath, AppGameCatalog catalog)
+static int VerifyAllMaps(string iwadPath, AppGameCatalog catalog, RootGameDataConfig gameData)
 {
-    var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath);
+    var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath, gameData);
     var count = 0;
 
     try
@@ -155,9 +155,10 @@ static (int Demos, int Tics) VerifyBuiltInDemos(
     string iwadPath,
     string iwadFileName,
     AppGameCatalog catalog,
-    DemoTraceVerifier verifier)
+    DemoTraceVerifier verifier,
+    RootGameDataConfig gameData)
 {
-    var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath);
+    var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath, gameData);
     var demosRun = 0;
     var totalTics = 0;
 
@@ -198,9 +199,9 @@ static (int Demos, int Tics) VerifyBuiltInDemos(
     return (demosRun, totalTics);
 }
 
-static void VerifySaveLoadDeterminism(string iwadPath, AppGameCatalog catalog)
+static void VerifySaveLoadDeterminism(string iwadPath, AppGameCatalog catalog, RootGameDataConfig gameData)
 {
-    var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath);
+    var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath, gameData);
 
     try
     {

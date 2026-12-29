@@ -5,6 +5,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Using Include="System.CommandLine" />
         <Using Include="System.IO.Compression" />
     </ItemGroup>
 

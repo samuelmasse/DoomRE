@@ -1,4 +1,21 @@
-var installation = AppInstallation.CreateDefault();
+var config = new ConfigBuilder()
+    .WithDescription("Verify DoomRE 2-player UDP loopback Co-op and Deathmatch 2.0 lockstep networking.")
+    .WithEnvPrefix("DOOMRE")
+    .Add<RootGameDataConfig>()
+    .Build(args);
+
+if (config.Handled)
+{
+    if (config.OutputText != null)
+        Console.Write(config.OutputText);
+
+    if (config.ErrorMessage != null)
+        Console.Error.WriteLine(config.ErrorMessage);
+
+    return config.ExitCode;
+}
+
+var installation = new AppInstallation(new GameUserPaths("DoomRE"), config.Get<RootGameDataConfig>());
 var catalog = new AppGameCatalog();
 var iwads = installation.DiscoverClassicIwads();
 
@@ -6,7 +23,7 @@ if (iwads.Count == 0)
 {
     Console.Error.WriteLine(
         "No classic DOOM IWADs found. Install DOOM + DOOM II on Steam, copy IWADs into "
-        + "Documents/My Games/DoomRE/GameData, or set DOOMRE_GAME_DATA.");
+        + "Documents/My Games/DoomRE/GameData, pass --game-data, or set DOOMRE_GAME_DATA.");
     return 1;
 }
 

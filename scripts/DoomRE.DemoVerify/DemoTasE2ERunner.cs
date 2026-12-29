@@ -3,17 +3,22 @@ namespace DoomRE;
 /// <summary>Orchestrates full-game DSDA TAS E2E verification (headless simulation and optional live Vulkan client timedemo).</summary>
 public class DemoTasE2ERunner(DemoTraceVerifier verifier, AppGameCatalog catalog)
 {
-    /// <summary>Resolves the default gitignored local TAS cache directory (<c>out/tas</c> or <c>DOOMRE_TAS_DIR</c>).</summary>
-    public static string ResolveDefaultTasDir()
+    /// <summary>Resolves the local TAS cache directory from CLI/config overrides or default <c>out/tas</c>.</summary>
+    public static string ResolveTasDir(string? explicitDir, string? configuredTasDir)
     {
-        var env = Environment.GetEnvironmentVariable("DOOMRE_TAS_DIR");
-        return !string.IsNullOrWhiteSpace(env) ? Path.GetFullPath(env.Trim()) : Path.GetFullPath(Path.Combine("out", "tas"));
+        if (!string.IsNullOrWhiteSpace(explicitDir))
+            return Path.GetFullPath(explicitDir.Trim());
+
+        if (!string.IsNullOrWhiteSpace(configuredTasDir))
+            return Path.GetFullPath(configuredTasDir.Trim());
+
+        return Path.GetFullPath(Path.Combine("out", "tas"));
     }
 
     /// <summary>Runs a single arbitrary TAS <c>.lmp</c> file against <paramref name="iwadPath"/> and checks minimum cleared maps.</summary>
-    public int RunSingle(string iwadPath, string demoPath, int expectedMapsCleared)
+    public int RunSingle(string iwadPath, string demoPath, int expectedMapsCleared, RootGameDataConfig gameData)
     {
-        var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath);
+        var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath, gameData);
 
         try
         {
@@ -41,7 +46,13 @@ public class DemoTasE2ERunner(DemoTraceVerifier verifier, AppGameCatalog catalog
     }
 
     /// <summary>Verifies cached DSDA full-game TASes in <paramref name="tasDir"/>, fetching missing files when requested.</summary>
-    public int RunSuite(IReadOnlyList<AppDiscoveredWad> iwads, string tasDir, bool fetch, bool requireAll, bool runClient)
+    public int RunSuite(
+        IReadOnlyList<AppDiscoveredWad> iwads,
+        string tasDir,
+        bool fetch,
+        bool requireAll,
+        bool runClient,
+        RootGameDataConfig gameData)
     {
         var verified = 0;
         var totalMaps = 0;
@@ -71,7 +82,7 @@ public class DemoTasE2ERunner(DemoTraceVerifier verifier, AppGameCatalog catalog
                 continue;
             }
 
-            if (VerifySpec(spec, iwad.FullPath, lmpPath, runClient, out var res))
+            if (VerifySpec(spec, iwad.FullPath, lmpPath, runClient, gameData, out var res))
             {
                 verified++;
                 totalMaps += res.MapsCleared;
@@ -91,9 +102,15 @@ public class DemoTasE2ERunner(DemoTraceVerifier verifier, AppGameCatalog catalog
         return failed == 0 ? 0 : 1;
     }
 
-    private bool VerifySpec(DemoTasSpec spec, string iwadPath, string lmpPath, bool runClient, out DemoCampaignResult result)
+    private bool VerifySpec(
+        DemoTasSpec spec,
+        string iwadPath,
+        string lmpPath,
+        bool runClient,
+        RootGameDataConfig gameData,
+        out DemoCampaignResult result)
     {
-        var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath);
+        var (scopes, app, wad) = DemoTraceVerifier.CreateHeadlessApp(iwadPath, gameData);
 
         try
         {

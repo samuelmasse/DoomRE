@@ -28,7 +28,9 @@ public class DemoTraceVerifier
     }
 
     /// <summary>Creates an isolated headless <see cref="AppScope"/> for <paramref name="iwadPath"/>.</summary>
-    public static (InjectorScopeGraph Scopes, AppScope App, AppWadContent Wad) CreateHeadlessApp(string iwadPath)
+    public static (InjectorScopeGraph Scopes, AppScope App, AppWadContent Wad) CreateHeadlessApp(
+        string iwadPath,
+        RootGameDataConfig gameData)
     {
         var logRuntime = new LogRuntime(TextWriter.Null);
         var injector = new Injector();
@@ -36,6 +38,9 @@ public class DemoTraceVerifier
         var scopes = new InjectorScopeGraph(injector, "headless-root");
         var root = scopes.Scope<RootScope>(injector, "root");
         root.Add(new GameUserPaths("DoomRE"));
+        string[] launchArgs = string.IsNullOrWhiteSpace(gameData.GameData)
+            ? ["--iwad", iwadPath]
+            : ["--game-data", gameData.GameData, "--iwad", iwadPath];
         var config = new ConfigBuilder()
             .WithEnvPrefix("DOOMRE")
             .WithEnvironment(new Dictionary<string, string?>())
@@ -43,7 +48,7 @@ public class DemoTraceVerifier
             .Add<AppLaunchConfig>()
             .Add<AppRulesConfig>()
             .Add<AppNetConfig>()
-            .Build(["--iwad", iwadPath]);
+            .Build(launchArgs);
         root.Handler(new RootConfigHandler(config));
         root.Add(config);
         var app = scopes.Scope<AppScope>(root, "headless-app");
