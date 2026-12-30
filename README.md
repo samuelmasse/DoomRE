@@ -4,11 +4,23 @@
 
 <h1 align="center">DoomRE</h1>
 
+<p align="center">
+  <a href="https://github.com/samuelmasse/DoomRE/actions/workflows/ci.yml"><img src="https://github.com/samuelmasse/DoomRE/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <img src="https://img.shields.io/badge/.NET-11-512BD4" alt=".NET 11" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="MIT License" /></a>
+</p>
+
 DoomRE is a C# / .NET 11 reimplementation of vanilla DOOM v1.9 built on [AlvorKit](https://github.com/samuelmasse/AlvorKit).
 
 It runs The Ultimate DOOM, DOOM II, Final DOOM (TNT Evilution and The Plutonia Experiment), Freedoom, and custom `--file` PWADs with bit-exact vanilla v1.9 demo sync across all 132 official maps. Sync is verified against all 13 built-in IWAD demos and 6 full-game DSDA TAS runs (94 maps, 90,034 tics).
 
 This repository contains no DOOM game assets. Supply your own legally owned IWADs (`DOOM.WAD`, `DOOM2.WAD`, `PLUTONIA.WAD`, `TNT.WAD`) or [Freedoom](https://freedoom.github.io/).
+
+| Classic renderer (320x200 software BSP)                 | Modern renderer (Vulkan 1.3 Hor+ widescreen, `F5`)             |
+| :------------------------------------------------------ | :------------------------------------------------------------- |
+| ![E1M1 Classic Renderer](docs/images/e1m1-classic.png)  | ![E1M1 Modern Vulkan Renderer](docs/images/e1m1-modern.png)    |
+| **DOOM II gameplay (`MAP11`, v1.9 demo playback)**      | **Custom DOOM-styled `AlvorKit.UI` settings**                  |
+| ![DOOM II MAP11 Gameplay](docs/images/doom2-combat.png) | ![Modern Video and Gameplay Menu](docs/images/modern-menu.png) |
 
 ## Engine and features
 
@@ -61,7 +73,7 @@ If no IWAD is found, DoomRE opens a setup screen with links to your `GameData` f
 Install the .NET 11 SDK and a Vulkan 1.3 driver. Clone `DoomRE` and [AlvorKit](https://github.com/samuelmasse/AlvorKit) side by side so the `../AlvorKit` reference in [Directory.Build.props](Directory.Build.props) resolves:
 
 ```text
-AlvorZone/
+workspace/
 ├── AlvorKit/
 └── DoomRE/
 ```
@@ -102,7 +114,7 @@ All options can also be configured through `Config.toml` (PascalCase keys) or `D
 | `--no-monsters`, `--fast`, `--respawn`      | Classic gameplay modifiers.                                                                  |
 | `--deathmatch`, `--alt-death`               | Deathmatch 1.0 or Deathmatch 2.0 (30-second item respawns).                                  |
 | `--play-demo <lump-or-file>`                | Play an IWAD demo lump (`DEMO1`) or external `.lmp` file at 35 Hz.                           |
-| `--time-demo <lump-or-file>`                | Uncapped demo playback; logs final state and exits when done.                                |
+| `--time-demo <lump-or-file>`                | Uncapped demo playback that logs final state and exits when done.                            |
 | `--demo-speed <1..64>`                      | Tics stepped per rendered frame during `--time-demo`.                                        |
 | `--record <name>`                           | Record gameplay (including intermissions and finales) to `<name>.lmp` (`Q` stops and saves). |
 | `--host <2..4> [--port 5029] [--extra-tic]` | Host a 2 to 4 player UDP lockstep game as Player 1.                                          |
@@ -130,15 +142,15 @@ Gameplay settings are saved in `Documents/My Games/DoomRE/Settings.toml`. All ke
 | :--------------------------------------------------------- | :---------------------------------------------- | :------------------------------ |
 | Move / Strafe                                              | `W` `S` / `A` `D` (or `Up` / `Down`)            | Left Stick                      |
 | Turn / Look                                                | `Left` `Right` / Mouse X                        | Right Stick                     |
-| Strafe-on                                                  | `Left Alt` / `Right Alt` / Right Mouse          | —                               |
+| Strafe-on                                                  | `Left Alt` / `Right Alt` / Right Mouse          | -                               |
 | Fire / Use                                                 | Left Mouse / `Ctrl`, `E` / `Space`              | `RT` / `R2`, `A` or `X`         |
 | Weapons                                                    | `1` to `7` or Mouse Wheel                       | `LB` / `RB` or D-Pad Left/Right |
 | Run                                                        | `Shift` (or Always Run in Options)              | `LT` / `L2` or `L3`             |
 | Automap / Viewport size                                    | `Tab` / `-` `=`                                 | `Back` or D-Pad Up              |
-| Quick save / Quick load / Chat / Spy / Switch renderer     | `F6` / `F9` / `T` / `\` / `F5`                  | —                               |
-| Performance overlay (`Off` -> `Micro` -> `Compact`)        | `` ` `` (backtick)                              | —                               |
+| Quick save / Quick load / Chat / Spy / Switch renderer     | `F6` / `F9` / `T` / `\` / `F5`                  | -                               |
+| Performance overlay (`Off` -> `Micro` -> `Compact`)        | `` ` `` (backtick)                              | -                               |
 | Help / Save / Load / Sound / Switch game / Messages / Quit | `F1` / `F2` / `F3` / `F4` / `F7` / `F8` / `F10` | `Start` (Menu)                  |
-| Borderless fullscreen / Toggle VSync (`Off` / `On`)        | `F11` / `F12`                                   | —                               |
+| Borderless fullscreen / Toggle VSync (`Off` / `On`)        | `F11` / `F12`                                   | -                               |
 
 ## Architecture and project layout
 
@@ -211,6 +223,8 @@ dotnet run --project scripts/DoomRE.DemoVerify -c Release -- --e2e --client
 dotnet run --project scripts/DoomRE.DemoVerify -c Release -- --tas DOOM2.WAD path/to/demo.lmp 30
 ```
 
-## Legal
+## License and legal
+
+DoomRE source code is licensed under the [MIT License](LICENSE).
 
 DOOM, DOOM II, Final DOOM, and their game assets are trademarks and copyrights of id Software LLC / ZeniMax Media Inc. DoomRE is an independent engine reimplementation built on AlvorKit and includes no copyrighted game data.
