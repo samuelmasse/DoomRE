@@ -22,6 +22,10 @@ This repository contains no DOOM game assets. Supply your own legally owned IWAD
 | **DOOM II gameplay (`MAP11`, v1.9 demo playback)**      | **Custom DOOM-styled `AlvorKit.UI` settings**                  |
 | ![DOOM II MAP11 Gameplay](docs/images/doom2-combat.png) | ![Modern Video and Gameplay Menu](docs/images/modern-menu.png) |
 
+https://github.com/user-attachments/assets/367dc261-9d6b-4329-85ee-63d3434c7a9f
+
+_Ultimate DOOM Episode 1 vanilla v1.9 TAS (`ep1x308.lmp`) playing back with live `F5` switches between Modern Vulkan 1.3 and Classic `320x200`, GPU screen-melt wipes, and live audio._
+
 ## Engine and features
 
 ### Simulation
