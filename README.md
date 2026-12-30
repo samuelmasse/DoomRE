@@ -179,10 +179,10 @@ DoomRE uses AlvorKit's `App -> World -> Level` scope hierarchy (`AppScope`, `Wor
 flowchart TD
     Root["RootScope<br/>Engine loop"] --> App["AppScope<br/>App + Frontend"]
     App --> World["WorldScope<br/>World + Menus"]
-    World --> Level["LevelScope<br/>Level + Frontend"]
+    World --> Level["LevelScope<br/>Sim + Frontend"]
 
-    App -.-> Wad["DoomRE.Wad<br/>WAD, maps, demos"]
-    App -.-> Audio["DoomRE.Audio<br/>DMX, MUS, OPL2"]
+    App -.-> Wad["DoomRE.Wad<br/>WAD + demos"]
+    App -.-> Audio["DoomRE.Audio<br/>DMX + OPL2"]
     World -.-> Net["DoomRE.Net<br/>UDP lockstep"]
 ```
 
