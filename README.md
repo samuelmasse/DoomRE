@@ -46,6 +46,25 @@ The frontend covers the classic attract loop, DOOM 1 animated `WIA*` intermissio
 
 Multiplayer (`DoomRE.Protocol` and `DoomRE.Net`) supports 2 to 4 players over star-topology host-relayed UDP lockstep with `BACKUPTICS = 12`, retransmit recovery, `--extra-tic`, per-tic consistency checks, Co-op, Deathmatch 1.0 and 2.0 (`--alt-death`), in-place player respawning, `\` Co-op spy view, `T` chat, and Co-op / Deathmatch intermission scoreboards.
 
+## Vanilla v1.9 accuracy and TAS verification
+
+A vanilla DOOM `.lmp` demo does not save player positions, health, or monster states. It only stores raw player inputs (forward, strafe, turn, and buttons) at 35 Hz. If a single `P_Random` call happens out of order, a 16.16 fixed-point calculation rounds one unit differently, or a linedef triggers a tic late, the run diverges and desyncs permanently.
+
+Short attract demos only cover basic movement and combat, so DoomRE is also verified against 6 full-game DSDA tool-assisted speedruns (TAS) recorded on original DOS DOOM v1.9. Those runs cover all 4 episodes of The Ultimate DOOM plus both 30-map and 32-map DOOM II campaigns (94 maps, 90,034 tics total), and they deliberately push vanilla engine edge cases like wallrunning, strafe50, linedef skips, monster infighting, and frame-exact exits.
+
+For all 13 built-in IWAD demos and all 6 full-game TAS runs, `DoomRE.DemoVerify` checks the exact vanilla v1.9 state on the final tic: episode, map, game state, tic count, 16.16 fixed-point `(X, Y, Z)` position, 32-bit facing angle, health, kill count, and the `P_Random` index (`0..255`). The same suite runs headlessly on `DoomRE.Level` alone (all 6 full-game TAS runs finish in under 5 seconds) and end-to-end through the offscreen Vulkan client (`DoomRE.Dev --time-demo`), alongside save/load determinism checks that verify reloading mid-level produces identical future tics.
+
+You can also watch any of these vanilla v1.9 TAS runs live in Classic or Modern Vulkan mode at `1x` to `64x` speed with `DoomRE.TasWatch`.
+
+| Campaign                  | Demo           | Maps cleared |   Tics | Vanilla v1.9 sync |
+| :------------------------ | :------------- | -----------: | -----: | :---------------- |
+| Ultimate DOOM Episode 1   | `ep1x308.lmp`  |            8 |  9,272 | Bit-exact         |
+| Ultimate DOOM Episode 2   | `ep2x228.lmp`  |            8 |  7,721 | Bit-exact         |
+| Ultimate DOOM Episode 3   | `e3dq-255.lmp` |            8 |  9,605 | Bit-exact         |
+| Ultimate DOOM Episode 4   | `e4dq-215.lmp` |            8 |  8,276 | Bit-exact         |
+| DOOM II 30-Map Speed      | `30uvx942.lmp` |           30 | 22,819 | Bit-exact         |
+| DOOM II 32-Map All-Levels | `30uv1402.lmp` |           32 | 32,341 | Bit-exact         |
+
 ## WAD files and user data
 
 On first run, DoomRE creates `Documents/My Games/DoomRE/`:
@@ -158,13 +177,13 @@ DoomRE uses AlvorKit's `App -> World -> Level` scope hierarchy (`AppScope`, `Wor
 
 ```mermaid
 flowchart TD
-    Root["RootScope (AlvorKit Engine Loop)"] --> App["AppScope (DoomRE.App + DoomRE.App.Frontend)"]
-    App --> World["WorldScope (DoomRE.World + DoomRE.Menus)"]
-    World --> Level["LevelScope (DoomRE.Level + DoomRE.Level.Frontend)"]
+    Root["RootScope<br/>Engine loop"] --> App["AppScope<br/>App + Frontend"]
+    App --> World["WorldScope<br/>World + Menus"]
+    World --> Level["LevelScope<br/>Level + Frontend"]
 
-    App -.-> Wad["lib/DoomRE.Wad (WAD/PWAD, Maps, Sprites, Demos, ENDOOM)"]
-    App -.-> Audio["lib/DoomRE.Audio (DMX, MUS/MIDI, OPL2 FM Synth)"]
-    World -.-> Net["DoomRE.Net + DoomRE.Protocol (4-Player UDP Lockstep)"]
+    App -.-> Wad["DoomRE.Wad<br/>WAD, maps, demos"]
+    App -.-> Audio["DoomRE.Audio<br/>DMX, MUS, OPL2"]
+    World -.-> Net["DoomRE.Net<br/>UDP lockstep"]
 ```
 
 | Path                                                                         | Purpose                                                                                                                                                                                                                          |
@@ -201,16 +220,7 @@ dotnet run --project scripts/DoomRE.NetVerify -c Release
 dotnet run --project scripts/DoomRE.AudioVerify -c Release
 ```
 
-`DoomRE.DemoVerify` can also fetch and verify 6 full-campaign vanilla v1.9 DSDA TAS demos (cached in gitignored `out/tas/`):
-
-| Campaign                  | Demo           | Maps cleared |   Tics | Vanilla v1.9 sync |
-| :------------------------ | :------------- | -----------: | -----: | :---------------- |
-| Ultimate DOOM Episode 1   | `ep1x308.lmp`  |            8 |  9,272 | Bit-exact         |
-| Ultimate DOOM Episode 2   | `ep2x228.lmp`  |            8 |  7,721 | Bit-exact         |
-| Ultimate DOOM Episode 3   | `e3dq-255.lmp` |            8 |  9,605 | Bit-exact         |
-| Ultimate DOOM Episode 4   | `e4dq-215.lmp` |            8 |  8,276 | Bit-exact         |
-| DOOM II 30-Map Speed      | `30uvx942.lmp` |           30 | 22,819 | Bit-exact         |
-| DOOM II 32-Map All-Levels | `30uv1402.lmp` |           32 | 32,341 | Bit-exact         |
+`DoomRE.DemoVerify` can also download the 6 DSDA TAS files above into gitignored `out/tas/` and verify them headlessly or through the Vulkan client:
 
 ```powershell
 # Download all 6 DSDA TAS files into out/tas/ and verify headless sync
