@@ -211,5 +211,5 @@ sequenceDiagram
 
 1. Map source format: native `.dmap.toml` (clean Git diffs, AlvorKit TOML style, editor layers/bookmarks, plus WAD import/export) vs standard UDMF (`TEXTMAP`) for direct compatibility with tools like Ultimate Doom Builder.
 2. Data-driven actors and states: keep `DoomInfoCatalog` fixed to vanilla v1.9 (read-only in Studio) vs optional per-project `actors.toml` overrides (disabled automatically during vanilla demo playback).
-3. Starter IWAD: whether M6 ships a small original CC0/MIT starter project (`content/starter/`) built with the DoomRE tools as a working example and CI target.
+3. Starter IWAD: whether M6 ships a small original starter project (`content/starter/`) built with the DoomRE tools as a working example and CI target.
 4. Packaging: one `DoomRE.Studio` executable with five workspaces vs separate smaller executables per tool (`DoomRE.Ed`, `DoomRE.Tex`, `DoomRE.Synth`).

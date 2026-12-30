@@ -42,7 +42,7 @@ public class AppMissingWadMenu(RootBlendUi bl)
                         .Mutate(bl.S.MutedLabel)
                         .SizeWeightTypeV(SizeWeightType.Self)
                         .AlignmentV(Alignment.Vertical)
-                        .TextV("Clean-Room Engine");
+                        .TextV("Setup");
                 }
 
                 Node(card, out var body)
